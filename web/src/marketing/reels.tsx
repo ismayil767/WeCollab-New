@@ -6,8 +6,24 @@ import { api, type LandingReel } from '@/lib/api'
 import { fmt } from '@/lib/format'
 import { Avatar, cx } from '@/components/ui'
 
+const FALLBACK_REELS: LandingReel[] = ['CupCup', 'Bluebake', 'CupCup', 'Frambue', 'Paris Bistro', 'CupCup', 'Lunaveer'].map((venue, i) => ({
+  id: `fallback-${i + 1}`, handle: 'leyla.cafe', avatarUrl: '/img/creators/3.jpg', posterUrl: `/video/reel-${i + 1}.jpg`,
+  videoUrl: `/video/reel-${i + 1}.mp4`, venue, views: [12400, 11900, 34500, 52100, 18700, 9800, 21300][i],
+}))
+
+// Falls back to bundled reels so the landing page never renders empty when the API is asleep or unreachable.
 export function useReels() {
-  return useQuery({ queryKey: ['reels'], queryFn: async () => (await api.get<LandingReel[]>('/public/reels')).data, staleTime: 5 * 60_000 })
+  return useQuery({
+    queryKey: ['reels'],
+    queryFn: async () => {
+      try {
+        const data = (await api.get<LandingReel[]>('/public/reels', { timeout: 8000 })).data
+        return Array.isArray(data) && data.length ? data : FALLBACK_REELS
+      } catch { return FALLBACK_REELS }
+    },
+    placeholderData: FALLBACK_REELS,
+    staleTime: 5 * 60_000,
+  })
 }
 
 /** Normalises any Instagram reel/post URL to its embed URL. */
