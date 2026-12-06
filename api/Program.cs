@@ -31,7 +31,7 @@ static string? ToNpgsql(string? raw, string? schema)
 }
 
 string? connectionString = null;
-foreach (var key in new[] { "DATABASE_URL", "POSTGRES_URL", "SUPABASE_DB_URL", "ConnectionStrings:Default" })
+foreach (var key in new[] { "DATABASE_URL", "POSTGRES_URL", "SUPABASE_DB_URL", "ConnectionStrings:Default", "ConnectionStrings:DefaultConnection" })
 {
     var value = cfg[key];
     if (string.IsNullOrWhiteSpace(value)) continue;
