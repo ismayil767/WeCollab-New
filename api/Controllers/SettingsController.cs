@@ -304,7 +304,7 @@ public class PublicController(AppDbContext db) : AppController(db)
 }
 
 [Route("api/uploads")]
-public class UploadsController(AppDbContext db, IWebHostEnvironment env) : AppController(db)
+public class UploadsController(AppDbContext db, IWebHostEnvironment env, IConfiguration config, IHttpClientFactory http) : AppController(db)
 {
     private static readonly string[] Allowed = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".mov"];
 
@@ -313,9 +313,26 @@ public class UploadsController(AppDbContext db, IWebHostEnvironment env) : AppCo
     {
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!Allowed.Contains(ext)) return BadRequest(new { message = "Unsupported file type" });
+        var name = $"{Guid.NewGuid():N}{ext}";
+
+        // Persistent object storage in production (container disks are ephemeral).
+        var sbUrl = config["Storage:SupabaseUrl"]?.TrimEnd('/');
+        var sbKey = config["Storage:ServiceKey"];
+        if (!string.IsNullOrEmpty(sbUrl) && !string.IsNullOrEmpty(sbKey))
+        {
+            var bucket = config["Storage:Bucket"] ?? "uploads";
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"{sbUrl}/storage/v1/object/{bucket}/{name}");
+            req.Headers.Authorization = new("Bearer", sbKey);
+            req.Headers.Add("apikey", sbKey);
+            req.Content = new StreamContent(file.OpenReadStream());
+            req.Content.Headers.ContentType = new(string.IsNullOrEmpty(file.ContentType) ? "application/octet-stream" : file.ContentType);
+            var res = await http.CreateClient().SendAsync(req);
+            if (!res.IsSuccessStatusCode) return StatusCode(502, new { message = "Upload failed" });
+            return Ok(new { url = $"{sbUrl}/storage/v1/object/public/{bucket}/{name}" });
+        }
+
         var dir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads");
         Directory.CreateDirectory(dir);
-        var name = $"{Guid.NewGuid():N}{ext}";
         await using (var fs = System.IO.File.Create(Path.Combine(dir, name))) await file.CopyToAsync(fs);
         return Ok(new { url = $"/uploads/{name}" });
     }
