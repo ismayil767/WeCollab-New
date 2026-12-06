@@ -9,23 +9,39 @@ using WeCollab.Api.Services;
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
 
-// Hosting platforms usually expose a postgres:// URI (DATABASE_URL); translate it to an Npgsql connection string.
-var databaseUrl = cfg["DATABASE_URL"];
-if (!string.IsNullOrWhiteSpace(databaseUrl) && Uri.TryCreate(databaseUrl, UriKind.Absolute, out var dbUri) && dbUri.Scheme.StartsWith("postgres"))
+// Accept the usual hosting conventions: a postgres:// URI under common names, or an Npgsql/URI string in ConnectionStrings__Default.
+static string? ToNpgsql(string? raw, string? schema)
 {
-    var userInfo = dbUri.UserInfo.Split(':', 2);
-    cfg["ConnectionStrings:Default"] = new Npgsql.NpgsqlConnectionStringBuilder
+    raw = raw?.Trim().Trim('"', '\'').Trim();
+    if (string.IsNullOrEmpty(raw)) return null;
+    if (!raw.StartsWith("postgres", StringComparison.OrdinalIgnoreCase)) return raw;
+    if (!Uri.TryCreate(raw, UriKind.Absolute, out var u)) return null;
+    var userInfo = u.UserInfo.Split(':', 2);
+    var query = System.Web.HttpUtility.ParseQueryString(u.Query);
+    return new Npgsql.NpgsqlConnectionStringBuilder
     {
-        Host = dbUri.Host,
-        Port = dbUri.Port > 0 ? dbUri.Port : 5432,
-        Database = dbUri.AbsolutePath.TrimStart('/') is { Length: > 0 } name ? name : "postgres",
+        Host = u.Host,
+        Port = u.Port > 0 ? u.Port : 5432,
+        Database = u.AbsolutePath.TrimStart('/') is { Length: > 0 } name ? name : "postgres",
         Username = Uri.UnescapeDataString(userInfo[0]),
         Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : null,
-        SslMode = dbUri.Host is "localhost" or "127.0.0.1" ? Npgsql.SslMode.Prefer : Npgsql.SslMode.Require,
-        SearchPath = cfg["DATABASE_SCHEMA"],
+        SslMode = u.Host is "localhost" or "127.0.0.1" || query["sslmode"] == "disable" ? Npgsql.SslMode.Prefer : Npgsql.SslMode.Require,
+        SearchPath = string.IsNullOrWhiteSpace(schema) ? null : schema,
     }.ConnectionString;
 }
-var connectionString = cfg.GetConnectionString("Default");
+
+string? connectionString = null;
+foreach (var key in new[] { "DATABASE_URL", "POSTGRES_URL", "SUPABASE_DB_URL", "ConnectionStrings:Default" })
+{
+    var value = cfg[key];
+    if (string.IsNullOrWhiteSpace(value)) continue;
+    connectionString = ToNpgsql(value, cfg["DATABASE_SCHEMA"]);
+    Console.WriteLine(connectionString is null
+        ? $"fail: {key} is set but is not a valid postgres URI or connection string."
+        : $"info: Using database from {key}.");
+    if (connectionString is not null) break;
+}
+cfg["ConnectionStrings:Default"] = connectionString;
 if (string.IsNullOrWhiteSpace(connectionString))
     Console.WriteLine("fail: No database configured. Set DATABASE_URL (postgresql://user:pass@host:port/db) or ConnectionStrings__Default.");
 
@@ -109,7 +125,14 @@ app.UseStaticFiles(new StaticFileOptions
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.MapGet("/api/health", () => Results.Ok(new { ok = true }));
+app.MapGet("/", () => Results.Ok(new { service = "WeCollab API", health = "/api/health" }));
+app.MapGet("/api/health", async (AppDbContext db) =>
+{
+    bool database;
+    try { database = !string.IsNullOrWhiteSpace(connectionString) && await db.Database.CanConnectAsync(); }
+    catch { database = false; }
+    return Results.Ok(new { ok = true, database });
+});
 app.MapGet("/health/live", () => Results.Ok(new { ok = true }));
 
 app.Run();
