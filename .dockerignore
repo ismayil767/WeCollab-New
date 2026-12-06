@@ -1,0 +1,6 @@
+web/
+**/bin/
+**/obj/
+**/node_modules/
+api/wwwroot/uploads/
+.git/

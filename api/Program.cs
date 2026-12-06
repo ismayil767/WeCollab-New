@@ -73,5 +73,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.MapGet("/api/health", () => Results.Ok(new { ok = true }));
+app.MapGet("/health/live", () => Results.Ok(new { ok = true }));
 
 app.Run();
