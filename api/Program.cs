@@ -26,13 +26,16 @@ if (!string.IsNullOrWhiteSpace(databaseUrl) && Uri.TryCreate(databaseUrl, UriKin
     }.ConnectionString;
 }
 var connectionString = cfg.GetConnectionString("Default");
+if (string.IsNullOrWhiteSpace(connectionString))
+    Console.WriteLine("fail: No database configured. Set DATABASE_URL (postgresql://user:pass@host:port/db) or ConnectionStrings__Default.");
 
 // Without an explicit Jwt:Key, derive a stable secret from the (secret) connection string so tokens survive restarts.
 if ((cfg["Jwt:Key"] ?? "").Length < 32)
 {
-    if (string.IsNullOrEmpty(connectionString)) throw new InvalidOperationException("Configure Jwt:Key (min 32 chars) or a database connection.");
-    cfg["Jwt:Key"] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes("wecollab-jwt:" + connectionString)));
-    Console.WriteLine("warn: Jwt:Key not configured; using a key derived from the database connection string.");
+    cfg["Jwt:Key"] = string.IsNullOrWhiteSpace(connectionString)
+        ? Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
+        : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes("wecollab-jwt:" + connectionString)));
+    Console.WriteLine("warn: Jwt:Key not configured; using a generated key.");
 }
 
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));

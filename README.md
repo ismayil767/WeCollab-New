@@ -42,9 +42,9 @@ In development, verification / reset codes are shown on screen and logged by the
 
 ## Production notes
 
-- Set `Jwt:Key` (≥32 chars) and `ConnectionStrings:Default` via environment variables; set `Seed=false`.
+- **API (Render, Docker):** root `Dockerfile` builds `api/`. Set `DATABASE_URL` (`postgresql://user:pass@host:port/db`, e.g. the Supabase pooler) or `ConnectionStrings__Default`, plus `Jwt__Key` (≥32 chars). For persistent uploads set `Storage__SupabaseUrl` and `Storage__ServiceKey` (public bucket `uploads`). Health check: `/api/health`.
+- **Web (Vercel):** root directory `web`, framework Vite. `web/vercel.json` proxies `/api` and `/uploads` to the Render API, so no CORS setup is needed.
 - Replace `LogEmailSender` with a real provider, and the mocked card capture in `BillingController` with a payment gateway.
-- `npm run build` outputs static files to `web/dist`; serve them behind the same origin as `/api` or configure `Cors:Origins`.
 
 ## Social login (Google, Apple, Instagram)
 
