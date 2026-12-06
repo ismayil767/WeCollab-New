@@ -7,8 +7,35 @@ using WeCollab.Api.Data;
 using WeCollab.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+var cfg = builder.Configuration;
 
-builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+// Hosting platforms usually expose a postgres:// URI (DATABASE_URL); translate it to an Npgsql connection string.
+var databaseUrl = cfg["DATABASE_URL"];
+if (!string.IsNullOrWhiteSpace(databaseUrl) && Uri.TryCreate(databaseUrl, UriKind.Absolute, out var dbUri) && dbUri.Scheme.StartsWith("postgres"))
+{
+    var userInfo = dbUri.UserInfo.Split(':', 2);
+    cfg["ConnectionStrings:Default"] = new Npgsql.NpgsqlConnectionStringBuilder
+    {
+        Host = dbUri.Host,
+        Port = dbUri.Port > 0 ? dbUri.Port : 5432,
+        Database = dbUri.AbsolutePath.TrimStart('/') is { Length: > 0 } name ? name : "postgres",
+        Username = Uri.UnescapeDataString(userInfo[0]),
+        Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : null,
+        SslMode = dbUri.Host is "localhost" or "127.0.0.1" ? Npgsql.SslMode.Prefer : Npgsql.SslMode.Require,
+        SearchPath = cfg["DATABASE_SCHEMA"],
+    }.ConnectionString;
+}
+var connectionString = cfg.GetConnectionString("Default");
+
+// Without an explicit Jwt:Key, derive a stable secret from the (secret) connection string so tokens survive restarts.
+if ((cfg["Jwt:Key"] ?? "").Length < 32)
+{
+    if (string.IsNullOrEmpty(connectionString)) throw new InvalidOperationException("Configure Jwt:Key (min 32 chars) or a database connection.");
+    cfg["Jwt:Key"] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes("wecollab-jwt:" + connectionString)));
+    Console.WriteLine("warn: Jwt:Key not configured; using a key derived from the database connection string.");
+}
+
+builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
 builder.Services.AddSingleton<AuthService>();
 builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
@@ -22,7 +49,6 @@ builder.Services.AddHttpClient();
 builder.Services.AddDataProtection();
 
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()!;
-if (jwt.Key.Length < 32) throw new InvalidOperationException("Jwt:Key must be configured (min 32 chars).");
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
@@ -45,10 +71,18 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await db.Database.MigrateAsync();
-    if (app.Configuration.GetValue("Seed", true))
-        await Seeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<AuthService>());
+    try
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.MigrateAsync();
+        if (app.Configuration.GetValue("Seed", true))
+            await Seeder.SeedAsync(db, scope.ServiceProvider.GetRequiredService<AuthService>());
+    }
+    catch (Exception ex)
+    {
+        // Keep the process up (health checks, static assets) and surface the cause in the logs instead of crash-looping.
+        app.Logger.LogError(ex, "Database migration/seed failed. Check ConnectionStrings__Default or DATABASE_URL.");
+    }
 }
 
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
