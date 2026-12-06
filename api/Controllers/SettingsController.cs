@@ -313,7 +313,7 @@ public class UploadsController(AppDbContext db, IWebHostEnvironment env) : AppCo
     {
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!Allowed.Contains(ext)) return BadRequest(new { message = "Unsupported file type" });
-        var dir = Path.Combine(env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), "uploads");
+        var dir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads");
         Directory.CreateDirectory(dir);
         var name = $"{Guid.NewGuid():N}{ext}";
         await using (var fs = System.IO.File.Create(Path.Combine(dir, name))) await file.CopyToAsync(fs);

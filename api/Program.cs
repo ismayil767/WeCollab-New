@@ -62,6 +62,13 @@ app.UseExceptionHandler(e => e.Run(async ctx =>
 }));
 app.UseCors();
 app.UseStaticFiles();
+var uploadsDir = Path.Combine(app.Environment.ContentRootPath, "wwwroot", "uploads");
+Directory.CreateDirectory(uploadsDir);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadsDir),
+    RequestPath = "/uploads",
+});
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
