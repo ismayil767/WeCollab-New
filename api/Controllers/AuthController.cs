@@ -1,0 +1,134 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using WeCollab.Api.Data;
+using WeCollab.Api.Domain;
+using WeCollab.Api.Services;
+
+namespace WeCollab.Api.Controllers;
+
+public record RegisterRequest(string Email, string Password, string? FirstName, string? LastName);
+public record LoginRequest(string Email, string Password);
+public record CodeRequest(string Code);
+public record EmailRequest(string Email);
+public record ResetVerifyRequest(string Email, string Code);
+public record ResetRequest(string Email, string Code, string Password);
+
+[Route("api/auth")]
+public class AuthController(AppDbContext db, AuthService auth, IEmailSender email, IWebHostEnvironment env) : AppController(db)
+{
+    private async Task<object> Session(User u) => new { token = auth.CreateToken(u), user = await UserResultAsync(u) };
+
+    public static object UserDto(User u, IEnumerable<object> logins) => new
+    {
+        u.Id, u.Email, u.FirstName, u.LastName, u.Phone, u.AvatarUrl, u.Language,
+        u.EmailVerified, u.ReceiveCreatorOffers,
+        hasPassword = !string.IsNullOrEmpty(u.PasswordHash),
+        logins,
+        role = u.Role.ToString(),
+        u.UpdatedAt,
+    };
+
+    private object DevCode(string? code) => env.IsDevelopment() ? new { devCode = code } : new { };
+
+    [AllowAnonymous, HttpPost("register")]
+    public async Task<IActionResult> Register(RegisterRequest req)
+    {
+        var mail = req.Email.Trim().ToLowerInvariant();
+        if (!mail.Contains('@')) return BadRequest(new { message = "Enter a valid email address" });
+        if (req.Password.Length < 8) return BadRequest(new { message = "Password must be at least 8 characters" });
+        if (await Db.Users.AnyAsync(u => u.Email == mail)) return Conflict(new { message = "An account with this email already exists" });
+
+        var user = new User { Email = mail, FirstName = req.FirstName?.Trim() ?? "", LastName = req.LastName?.Trim() ?? "" };
+        user.PasswordHash = auth.Hash(user, req.Password);
+        user.VerificationCode = AuthService.NewCode();
+        user.VerificationCodeExpiresAt = DateTime.UtcNow.AddMinutes(30);
+        Db.Users.Add(user);
+        await Db.SaveChangesAsync();
+        await email.SendAsync(mail, "Verify your email", $"Your WeCollab code is {user.VerificationCode}");
+        return Ok(new { session = await Session(user), dev = DevCode(user.VerificationCode) });
+    }
+
+    [AllowAnonymous, HttpPost("login")]
+    public async Task<IActionResult> Login(LoginRequest req)
+    {
+        var mail = req.Email.Trim().ToLowerInvariant();
+        var user = await Db.Users.FirstOrDefaultAsync(u => u.Email == mail);
+        if (user != null && string.IsNullOrEmpty(user.PasswordHash))
+        {
+            var ps = await Db.UserLogins.Where(l => l.UserId == user.Id).Select(l => l.Provider).ToListAsync();
+            if (ps.Count > 0) return Unauthorized(new { message = $"This account signs in with {string.Join(" or ", ps.Select(Providers.Display))}. Use the button above." });
+        }
+        if (user == null || !auth.Verify(user, req.Password))
+            return Unauthorized(new { message = "Incorrect email or password" });
+        return Ok(await Session(user));
+    }
+
+    [HttpGet("me")]
+    public async Task<IActionResult> Me()
+    {
+        var user = await Db.Users.FindAsync(UserId);
+        return user == null ? Unauthorized() : Ok(await UserResultAsync(user));
+    }
+
+    [HttpPost("verify")]
+    public async Task<IActionResult> Verify(CodeRequest req)
+    {
+        var user = await Db.Users.FindAsync(UserId);
+        if (user == null) return Unauthorized();
+        if (user.VerificationCode != req.Code || user.VerificationCodeExpiresAt < DateTime.UtcNow)
+            return BadRequest(new { message = "That code is incorrect or expired" });
+        user.EmailVerified = true;
+        user.VerificationCode = null;
+        await Db.SaveChangesAsync();
+        return Ok(await UserResultAsync(user));
+    }
+
+    [HttpPost("resend")]
+    public async Task<IActionResult> Resend()
+    {
+        var user = await Db.Users.FindAsync(UserId);
+        if (user == null) return Unauthorized();
+        user.VerificationCode = AuthService.NewCode();
+        user.VerificationCodeExpiresAt = DateTime.UtcNow.AddMinutes(30);
+        await Db.SaveChangesAsync();
+        await email.SendAsync(user.Email, "Verify your email", $"Your WeCollab code is {user.VerificationCode}");
+        return Ok(DevCode(user.VerificationCode));
+    }
+
+    [AllowAnonymous, HttpPost("forgot")]
+    public async Task<IActionResult> Forgot(EmailRequest req)
+    {
+        var mail = req.Email.Trim().ToLowerInvariant();
+        var user = await Db.Users.FirstOrDefaultAsync(u => u.Email == mail);
+        if (user == null) return Ok(new { }); // don't leak which emails exist
+        user.ResetCode = AuthService.NewCode();
+        user.ResetCodeExpiresAt = DateTime.UtcNow.AddMinutes(30);
+        await Db.SaveChangesAsync();
+        await email.SendAsync(mail, "Reset your password", $"Your WeCollab reset code is {user.ResetCode}");
+        return Ok(DevCode(user.ResetCode));
+    }
+
+    [AllowAnonymous, HttpPost("forgot/verify")]
+    public async Task<IActionResult> ForgotVerify(ResetVerifyRequest req)
+    {
+        var user = await Db.Users.FirstOrDefaultAsync(u => u.Email == req.Email.Trim().ToLowerInvariant());
+        if (user == null || user.ResetCode != req.Code || user.ResetCodeExpiresAt < DateTime.UtcNow)
+            return BadRequest(new { message = "That code is incorrect or expired" });
+        return Ok(new { });
+    }
+
+    [AllowAnonymous, HttpPost("reset")]
+    public async Task<IActionResult> Reset(ResetRequest req)
+    {
+        var user = await Db.Users.FirstOrDefaultAsync(u => u.Email == req.Email.Trim().ToLowerInvariant());
+        if (user == null || user.ResetCode != req.Code || user.ResetCodeExpiresAt < DateTime.UtcNow)
+            return BadRequest(new { message = "That code is incorrect or expired" });
+        if (req.Password.Length < 8) return BadRequest(new { message = "Password must be at least 8 characters" });
+        user.PasswordHash = auth.Hash(user, req.Password);
+        user.ResetCode = null;
+        user.EmailVerified = true;
+        await Db.SaveChangesAsync();
+        return Ok(await Session(user));
+    }
+}

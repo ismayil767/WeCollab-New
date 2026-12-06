@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #2a1a3e;
+  --color-ink-2: #35254a;
+  --color-ink-3: #4a3a5f;
+  --color-body: #4f4560;
+  --color-muted: #6e6680;
+  --color-faint: #9a93a8;
+  --color-line: #e9e5ef;
+  --color-line-2: #dcd6e4;
+  --color-page: #f7f5fa;
+  --color-soft: #f9f8fc;
+  --color-tint: #efebf4;
+  --color-accent: #5e3a8c;
+  --color-accent-soft: #ece5f5;
+  --color-primary: #f7b844;
+  --color-primary-hover: #efab2c;
+  --color-primary-soft: #fdf3dc;
+  --color-primary-ink: #7b5400;
+  --color-success: #3d7a2a;
+  --color-success-soft: #e5f3d9;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fbe3e1;
+  --color-info: #2a5db0;
+  --color-info-soft: #e1ebfa;
+
+  --text-display: 4rem;
+  --text-display--line-height: 1.08;
+  --text-display--letter-spacing: -0.035em;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-white text-ink font-sans;
+    font-feature-settings: "ss01" off;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display tracking-[-0.02em];
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  input::placeholder, textarea::placeholder {
+    @apply text-faint;
+  }
+}
+
+@layer components {
+  .link {
+    @apply text-accent underline underline-offset-[3px] decoration-1 hover:text-ink;
+  }
+  .prose-article h2 {
+    @apply text-[2rem] leading-tight text-ink mt-12 mb-5;
+  }
+  .prose-article h3 {
+    @apply text-2xl text-ink mt-8 mb-3;
+  }
+  .prose-article p {
+    @apply text-[15px] leading-[1.65] text-body mb-4;
+  }
+  .prose-article blockquote {
+    @apply border-l-2 border-accent pl-5 my-8 text-xl italic text-body;
+  }
+  .prose-article ul {
+    @apply list-disc pl-5 text-[15px] text-body space-y-1 mb-4;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(.98) } to { opacity: 1; transform: none } }
+@keyframes slide-in { from { transform: translateX(100%) } to { transform: none } }
+@keyframes marquee { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+.anim-fade { animation: fade-in .15s ease-out }
+.anim-pop { animation: pop-in .18s ease-out }
+.anim-slide { animation: slide-in .22s cubic-bezier(.2,.8,.2,1) }
+
+/* Scroll reveal */
+.reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s cubic-bezier(.2,.8,.2,1), transform .7s cubic-bezier(.2,.8,.2,1); }
+.reveal.is-shown { opacity: 1; transform: none; }
+
+/* Floating chips on the hero */
+@keyframes float-y { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+.anim-float { animation: float-y 5s ease-in-out infinite; }
+.anim-float-slow { animation: float-y 6.5s ease-in-out infinite; animation-delay: -2s; }
+
+/* Pulsing ring around the fair-trade icon */
+@keyframes ring { 0% { transform: scale(.85); opacity: .7 } 100% { transform: scale(1.5); opacity: 0 } }
+.anim-ring { animation: ring 2.4s ease-out infinite; }
+
+/* Nav underline */
+.nav-link::after { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 1.5px; background: var(--color-accent); transform: scaleX(0); transform-origin: left; transition: transform .25s ease; }
+.nav-link:hover::after, .nav-link.is-active::after { transform: scaleX(1); }
+.nav-link:hover { color: var(--color-accent); }
+
+.footer-wordmark { transition: opacity .5s ease, transform .6s cubic-bezier(.2,.8,.2,1); transform-origin: left bottom; }
+.footer-wordmark:hover { opacity: .92; transform: translateY(-4px); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .reveal { opacity: 1; transform: none; }
+}
+
+@keyframes dash { to { stroke-dashoffset: -18 } }
+.dash-flow { animation: dash 1.2s linear infinite; }
+@keyframes draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+.draw-line { stroke-dasharray: 1; animation: draw 2.4s cubic-bezier(.2,.8,.2,1) both; }
+
