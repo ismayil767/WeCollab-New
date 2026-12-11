@@ -5,12 +5,16 @@ import { api, errorMessage } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { Button, Field, Input, Modal, ModalHeader, PhoneInput, cx, useToast } from '@/components/ui'
 import ScrollToTop from '@/components/ScrollToTop'
+import { StoreBadges } from './StoreBadge'
 
 const NAV = [
   { to: '/', label: 'For Brands', end: true },
   { to: '/creators', label: 'For Creators' },
   { to: '/pricing', label: 'Pricing' },
 ]
+
+/** Creator-facing pages point people to the app instead of the venue sign-up/demo flow. */
+const isCreatorPage = (path: string) => path.startsWith('/creators')
 
 const DemoCtx = createContext<() => void>(() => {})
 /** Opens the "Book a demo" form from anywhere on the marketing site. */
@@ -78,6 +82,7 @@ export function Nav() {
   const [scrolled, setScrolled] = useState(false)
   const { user } = useAuth()
   const loc = useLocation()
+  const creator = isCreatorPage(loc.pathname)
   useEffect(() => setOpen(false), [loc.pathname])
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : ''
@@ -103,6 +108,8 @@ export function Nav() {
         <div className="hidden items-center gap-3 md:flex">
           {user ? (
             <Button to="/app/campaigns">Go to dashboard</Button>
+          ) : creator ? (
+            <Button to="/download">Download the app</Button>
           ) : (
             <>
               <Button to="/login" variant="secondary">Log in</Button>
@@ -123,7 +130,7 @@ export function Nav() {
             {[...NAV, { to: '/blog', label: 'Blog' }].map((n) => <Link key={n.to} to={n.to} className="py-3 text-lg text-ink">{n.label}</Link>)}
           </nav>
           <div className="mt-auto flex flex-col gap-3 p-5">
-            {user ? <Button to="/app/campaigns" size="lg">Go to dashboard</Button> : (
+            {user ? <Button to="/app/campaigns" size="lg">Go to dashboard</Button> : creator ? <Button to="/download" size="lg">Download the app</Button> : (
               <>
                 <BookDemoButton className="h-12 text-base" />
                 <Button to="/login" variant="secondary" size="lg">Log in</Button>
@@ -188,15 +195,18 @@ function FooterLink({ to, children, external }: { to: string; children: ReactNod
 }
 
 export function Footer() {
+  const creator = isCreatorPage(useLocation().pathname)
   return (
     <footer className="overflow-hidden bg-ink text-white">
       <div className="mx-auto max-w-[1440px] px-5 pt-16 md:px-[60px] md:pt-[90px]">
         <div className="flex flex-col gap-8 border-b border-white/15 pb-14 md:flex-row md:items-end md:justify-between md:pb-[70px]">
           <h2 className="max-w-[520px] text-[34px] leading-[1.12] tracking-[-0.035em] text-white md:text-[48px]">Your first collab could be live this week.</h2>
-          <div className="flex flex-wrap gap-3">
-            <Button to="/signup">Claim your spot</Button>
-            <BookDemoButton variant="secondary" className="!border-white/40 !bg-transparent !text-white hover:!bg-white/10" />
-          </div>
+          {creator ? <StoreBadges /> : (
+            <div className="flex flex-wrap gap-3">
+              <Button to="/signup">Claim your spot</Button>
+              <BookDemoButton variant="secondary" className="!border-white/40 !bg-transparent !text-white hover:!bg-white/10" />
+            </div>
+          )}
         </div>
         <div className="grid gap-12 pt-14 md:grid-cols-[1fr_auto] md:pt-[70px]">
           <Newsletter />
