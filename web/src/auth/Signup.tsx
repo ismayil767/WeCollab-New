@@ -42,7 +42,7 @@ export default function Signup() {
         <Field label="Email address" htmlFor="email" error={errors.email}>
           <Input id="email" type="email" autoComplete="email" placeholder="user@company.az" value={email} onChange={(e) => setEmail(e.target.value)} invalid={!!errors.email} />
         </Field>
-        <Field label="Password" htmlFor="password" error={errors.password} hint="At least 8 characters">
+        <Field label="Password" htmlFor="password" error={errors.password}>
           <PasswordInput id="password" autoComplete="new-password" placeholder="••••••••••" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         {errors.form && <p className="text-sm text-danger" role="alert">{errors.form}</p>}

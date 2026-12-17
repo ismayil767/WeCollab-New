@@ -13,7 +13,7 @@ type Step = 'verify' | 'company' | 'feedback' | 'welcome'
 
 function Verify() {
   const nav = useNavigate()
-  const { user, setUser } = useAuth()
+  const { user, setUser, logout } = useAuth()
   const toast = useToast()
   const [code, setCode] = useState('')
   const [err, setErr] = useState('')
@@ -40,8 +40,15 @@ function Verify() {
       toast('We sent you a new code')
     } catch (ex) { toast(errorMessage(ex), 'error') }
   }
+  // Every other page needs a verified email, so Back signs out: a new sign up returns to the
+  // form (to fix a mistyped email), an existing account returns to log in.
+  const back = () => {
+    const isNew = !user?.firstName
+    logout()
+    nav(isNew ? '/signup/business' : '/login', { replace: true })
+  }
   return (
-    <AuthLayout back="/signup/business" step={0}>
+    <AuthLayout back={back} step={0}>
       <AuthTitle title="Verify email address" sub={<>We sent you a 6-digit code to <span className="text-ink">{user?.email}</span>. Enter it below to confirm your email.</>} />
       <form onSubmit={submit} className="mx-auto max-w-[360px] space-y-6">
         <CodeInput value={code} onChange={setCode} />
@@ -80,7 +87,9 @@ function Company() {
     if (Object.keys(errs).length) return
     setBusy(true)
     try {
-      const { data } = await api.put('/account', { firstName: f.firstName, lastName: f.lastName, phone: f.phone.trim() })
+      // Don't store a bare country code when no number was typed.
+      const phone = /\d/.test(f.phone.replace(/^\+\d+/, '')) ? f.phone.trim() : ''
+      const { data } = await api.put('/account', { firstName: f.firstName.trim(), lastName: f.lastName.trim(), phone })
       setUser(data)
       await api.put('/business', { name: f.company, category: f.category })
       void qc.invalidateQueries()
@@ -89,7 +98,7 @@ function Company() {
   }
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value })
   return (
-    <AuthLayout back="/signup/verify" step={1}>
+    <AuthLayout step={1}>
       <AuthTitle title="Tell us more about you" sub="The more we know about you, the better we can assist." />
       <form onSubmit={submit} className="space-y-5" noValidate>
         <div className="grid grid-cols-2 gap-4">
@@ -116,7 +125,8 @@ function Feedback() {
   const [busy, setBusy] = useState(false)
   const submit = async () => {
     setBusy(true)
-    try { await api.put('/business', { heardFrom: src }) } finally { setBusy(false) }
+    // The answer is optional feedback: a failed save shouldn't block sign up.
+    try { await api.put('/business', { heardFrom: src }) } catch { /* ignore */ } finally { setBusy(false) }
     nav('/signup/welcome')
   }
   return (
@@ -168,7 +178,8 @@ function Welcome() {
         <RocketIllustration />
         <h1 className="mt-6 text-[34px] tracking-[-0.035em] text-ink md:text-[40px]">You're all set!</h1>
         <p className="mx-auto mt-3 max-w-[340px] text-[15px] text-body">Your account is ready! Time to post your first deal and start getting content from creators.</p>
-        <Button to="/app/campaigns/new" className="mt-8" onClick={() => { void api.put('/business', { onboardingDismissed: true }) }}>Create your first campaign</Button>
+        {/* Lands on the dashboard, where the first-access "You're in" modal walks them into the setup steps. */}
+        <Button to="/app/campaigns" className="mt-8">Create your first campaign</Button>
       </div>
     </AuthLayout>
   )
