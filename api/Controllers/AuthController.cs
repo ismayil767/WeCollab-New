@@ -15,8 +15,15 @@ public record ResetVerifyRequest(string Email, string Code);
 public record ResetRequest(string Email, string Code, string Password);
 
 [Route("api/auth")]
-public class AuthController(AppDbContext db, AuthService auth, IEmailSender email, IWebHostEnvironment env) : AppController(db)
+public class AuthController(AppDbContext db, AuthService auth, IEmailSender email, IWebHostEnvironment env, ILogger<AuthController> log) : AppController(db)
 {
+    /// <summary>Sends and reports whether it worked, so a mail outage can't block sign up or leak which emails exist.</summary>
+    private async Task<bool> TrySendAsync(string to, string subject, string body)
+    {
+        try { await email.SendAsync(to, subject, body); return true; }
+        catch (Exception ex) { log.LogError(ex, "Could not email {To}: {Subject}", to, subject); return false; }
+    }
+
     private async Task<object> Session(User u) => new { token = auth.CreateToken(u), user = await UserResultAsync(u) };
 
     public static object UserDto(User u, IEnumerable<object> logins) => new
@@ -45,8 +52,8 @@ public class AuthController(AppDbContext db, AuthService auth, IEmailSender emai
         user.VerificationCodeExpiresAt = DateTime.UtcNow.AddMinutes(30);
         Db.Users.Add(user);
         await Db.SaveChangesAsync();
-        await email.SendAsync(mail, "Verify your email", $"Your WeCollab code is {user.VerificationCode}");
-        return Ok(new { session = await Session(user), dev = DevCode(user.VerificationCode) });
+        var sent = await TrySendAsync(mail, "Verify your email", $"Your WeCollab code is {user.VerificationCode}");
+        return Ok(new { session = await Session(user), emailSent = sent, dev = DevCode(user.VerificationCode) });
     }
 
     [AllowAnonymous, HttpPost("login")]
@@ -92,7 +99,8 @@ public class AuthController(AppDbContext db, AuthService auth, IEmailSender emai
         user.VerificationCode = AuthService.NewCode();
         user.VerificationCodeExpiresAt = DateTime.UtcNow.AddMinutes(30);
         await Db.SaveChangesAsync();
-        await email.SendAsync(user.Email, "Verify your email", $"Your WeCollab code is {user.VerificationCode}");
+        if (!await TrySendAsync(user.Email, "Verify your email", $"Your WeCollab code is {user.VerificationCode}"))
+            return StatusCode(502, new { message = "We couldn't send the email just now. Try again in a moment." });
         return Ok(DevCode(user.VerificationCode));
     }
 
@@ -105,7 +113,7 @@ public class AuthController(AppDbContext db, AuthService auth, IEmailSender emai
         user.ResetCode = AuthService.NewCode();
         user.ResetCodeExpiresAt = DateTime.UtcNow.AddMinutes(30);
         await Db.SaveChangesAsync();
-        await email.SendAsync(mail, "Reset your password", $"Your WeCollab reset code is {user.ResetCode}");
+        await TrySendAsync(mail, "Reset your password", $"Your WeCollab reset code is {user.ResetCode}");
         return Ok(DevCode(user.ResetCode));
     }
 

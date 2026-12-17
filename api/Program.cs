@@ -57,7 +57,28 @@ if ((cfg["Jwt:Key"] ?? "").Length < 32)
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
 builder.Services.AddSingleton<AuthService>();
-builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
+// Email: Resend when an API key is set, otherwise SMTP, otherwise log-only (development).
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+var emailOptions = builder.Configuration.GetSection("Email").Get<EmailOptions>() ?? new EmailOptions();
+string emailSenderName;
+if (!string.IsNullOrWhiteSpace(emailOptions.ResendApiKey))
+{
+    builder.Services.AddSingleton<IEmailSender, ResendEmailSender>();
+    emailSenderName = "resend";
+    Console.WriteLine($"info: Email via Resend, from {emailOptions.From}.");
+}
+else if (!string.IsNullOrWhiteSpace(emailOptions.Smtp.Host))
+{
+    builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+    emailSenderName = "smtp";
+    Console.WriteLine($"info: Email via SMTP {emailOptions.Smtp.Host}:{emailOptions.Smtp.Port}, from {emailOptions.From}.");
+}
+else
+{
+    builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
+    emailSenderName = "log";
+    Console.WriteLine("warn: No email provider configured; verification and reset codes are only written to the log. Set Email__ResendApiKey or Email__Smtp__Host.");
+}
 builder.Services.Configure<ExternalAuthOptions>(o =>
 {
     builder.Configuration.GetSection("Auth").Bind(o);
@@ -131,7 +152,7 @@ app.MapGet("/api/health", async (AppDbContext db) =>
     bool database;
     try { database = !string.IsNullOrWhiteSpace(connectionString) && await db.Database.CanConnectAsync(); }
     catch { database = false; }
-    return Results.Ok(new { ok = true, database });
+    return Results.Ok(new { ok = true, database, email = emailSenderName });
 });
 app.MapGet("/health/live", () => Results.Ok(new { ok = true }));
 

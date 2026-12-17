@@ -44,7 +44,10 @@ In development, verification / reset codes are shown on screen and logged by the
 
 - **API (Render, Docker):** root `Dockerfile` builds `api/`. Set `DATABASE_URL` (`postgresql://user:pass@host:port/db`, e.g. the Supabase pooler) or `ConnectionStrings__Default`, plus `Jwt__Key` (≥32 chars). For persistent uploads set `Storage__SupabaseUrl` and `Storage__ServiceKey` (public bucket `uploads`). Health check: `/api/health`.
 - **Web (Vercel):** root directory `web`, framework Vite. `web/vercel.json` proxies `/api` and `/uploads` to the Render API, so no CORS setup is needed.
-- Replace `LogEmailSender` with a real provider, and the mocked card capture in `BillingController` with a payment gateway.
+- **Email:** no provider configured means no mail is delivered — codes only go to the log (`LogEmailSender`), and the API prints a warning at startup. `/api/health` reports which sender is live (`resend`, `smtp` or `log`). Configure one of:
+  - Resend (simplest): `Email__ResendApiKey` = your `re_...` key, `Email__From` = `WeCollab <onboarding@resend.dev>` until your own domain is verified.
+  - SMTP: `Email__Smtp__Host`, `Email__Smtp__Port` (587), `Email__Smtp__User`, `Email__Smtp__Password`, `Email__From`. For Gmail use an App Password, not the account password.
+- Replace the mocked card capture in `BillingController` with a payment gateway.
 
 ## Social login (Google, Apple, Instagram)
 

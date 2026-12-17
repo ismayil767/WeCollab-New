@@ -248,7 +248,7 @@ public class BillingController(AppDbContext db) : AppController(db)
 }
 
 [Route("api/support")]
-public class SupportController(AppDbContext db, IEmailSender email) : AppController(db)
+public class SupportController(AppDbContext db, IEmailSender email, ILogger<SupportController> log) : AppController(db)
 {
     [HttpPost]
     public async Task<IActionResult> Create(SupportRequest req)
@@ -257,7 +257,9 @@ public class SupportController(AppDbContext db, IEmailSender email) : AppControl
         var b = await CurrentBusinessAsync();
         Db.SupportTickets.Add(new SupportTicket { BusinessId = b.Id, Topic = req.Topic, Message = req.Message });
         await Db.SaveChangesAsync();
-        await email.SendAsync("hello@wecollab.az", $"[Support] {req.Topic}", req.Message);
+        // The ticket is already stored, so a mail outage shouldn't fail the request.
+        try { await email.SendAsync("hello@wecollab.az", $"[Support] {req.Topic}", req.Message); }
+        catch (Exception ex) { log.LogError(ex, "Could not email the support ticket"); }
         return Ok(new { });
     }
 }
