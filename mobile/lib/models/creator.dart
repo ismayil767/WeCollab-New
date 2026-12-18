@@ -1,3 +1,5 @@
+import 'review.dart';
+
 class Creator {
   const Creator({
     required this.id,
@@ -20,6 +22,12 @@ class Creator {
     this.rating = 0,
     this.email = '',
     this.phone,
+    this.age,
+    this.interests = const [],
+    this.portfolio = const [],
+    this.reviews = const [],
+    this.completionRate = 0,
+    this.memberSince,
   });
 
   final String id;
@@ -42,6 +50,18 @@ class Creator {
   final double rating;
   final String email;
   final String? phone;
+  final int? age;
+
+  /// The chips on the Interests card.
+  final List<String> interests;
+
+  /// Image paths for the Portfolio grid.
+  final List<String> portfolio;
+  final List<Review> reviews;
+
+  /// 0–100, shown as "92% Completed".
+  final int completionRate;
+  final DateTime? memberSince;
 
   String get firstName => name.split(' ').first;
 
@@ -56,6 +76,8 @@ class Creator {
     List<String>? categories,
     String? email,
     String? phone,
+    List<String>? interests,
+    List<String>? portfolio,
   }) {
     return Creator(
       id: id,
@@ -78,6 +100,12 @@ class Creator {
       rating: rating,
       email: email ?? this.email,
       phone: phone ?? this.phone,
+      age: age,
+      interests: interests ?? this.interests,
+      portfolio: portfolio ?? this.portfolio,
+      reviews: reviews,
+      completionRate: completionRate,
+      memberSince: memberSince,
     );
   }
 

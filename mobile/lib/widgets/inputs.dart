@@ -4,47 +4,43 @@ import '../theme/colors.dart';
 import '../theme/spacing.dart';
 import '../theme/typography.dart';
 
-/// Labelled field wrapper, matching the web `Field` component.
+/// A labelled field: label, optional hint, the input, then an error line.
 class AppField extends StatelessWidget {
   const AppField({
     super.key,
+    required this.child,
     this.label,
     this.hint,
-    this.optional = false,
     this.error,
-    required this.child,
+    this.optional = false,
   });
 
+  final Widget child;
   final String? label;
   final String? hint;
-  final bool optional;
   final String? error;
-  final Widget child;
+  final bool optional;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (label != null) ...[
+        if (label != null)
           Row(
             children: [
-              Text(label!, style: AppText.label),
-              if (optional) ...[
-                Gaps.w8,
-                Text('Optional', style: AppText.caption),
-              ],
+              Expanded(child: Text(label!, style: AppText.h5)),
+              if (optional) Text('Optional', style: AppText.sub),
             ],
           ),
-          if (hint != null) ...[Gaps.h4, Text(hint!, style: AppText.caption)],
-          Gaps.h8,
-        ],
+        if (hint != null) ...[Gaps.h4, Text(hint!, style: AppText.sub)],
+        if (label != null || hint != null) Gaps.h10,
         child,
         if (error != null) ...[
           Gaps.h6,
           Text(
             error!,
-            style: AppText.caption.copyWith(color: AppColors.danger),
+            style: AppText.small.copyWith(color: AppColors.rose),
           ),
         ],
       ],
@@ -60,14 +56,13 @@ class AppTextField extends StatelessWidget {
     this.keyboardType,
     this.obscureText = false,
     this.maxLines = 1,
-    this.minLines,
     this.prefixIcon,
     this.suffix,
     this.onChanged,
     this.textInputAction,
     this.onSubmitted,
-    this.autofocus = false,
-    this.enabled = true,
+    this.autofillHints,
+    this.filled = false,
   });
 
   final TextEditingController? controller;
@@ -75,14 +70,13 @@ class AppTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final bool obscureText;
   final int maxLines;
-  final int? minLines;
   final IconData? prefixIcon;
   final Widget? suffix;
   final ValueChanged<String>? onChanged;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
-  final bool autofocus;
-  final bool enabled;
+  final Iterable<String>? autofillHints;
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
@@ -91,142 +85,74 @@ class AppTextField extends StatelessWidget {
       keyboardType: keyboardType,
       obscureText: obscureText,
       maxLines: obscureText ? 1 : maxLines,
-      minLines: minLines,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
       textInputAction: textInputAction,
-      autofocus: autofocus,
-      enabled: enabled,
-      cursorColor: AppColors.accent,
-      style: const TextStyle(
-        fontFamily: kFontFamily,
-        fontSize: 14.5,
-        color: AppColors.ink,
-      ),
+      autofillHints: autofillHints,
+      style: AppText.body.copyWith(color: AppColors.ink),
       decoration: InputDecoration(
         hintText: hintText,
+        fillColor: filled ? AppColors.surfaceAlt : AppColors.white,
         prefixIcon: prefixIcon == null
             ? null
-            : Icon(prefixIcon, size: 18, color: AppColors.faint),
-        prefixIconConstraints:
-            const BoxConstraints(minWidth: 42, minHeight: 42),
+            : Icon(prefixIcon, size: 18, color: AppColors.body),
         suffixIcon: suffix,
       ),
     );
   }
 }
 
-/// Pill-shaped selectable chip used for filters and tags.
-class AppChip extends StatelessWidget {
-  const AppChip({
-    super.key,
-    required this.label,
-    this.selected = false,
-    this.onTap,
-    this.icon,
-    this.count,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
-  final IconData? icon;
-  final int? count;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = selected ? AppColors.white : AppColors.ink3;
-    return Material(
-      color: selected ? AppColors.ink : AppColors.white,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: Corners.rPill,
-        side: BorderSide(color: selected ? AppColors.ink : AppColors.line2),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[Icon(icon, size: 14, color: fg), Gaps.w6],
-              Text(
-                label,
-                style: AppText.label.copyWith(color: fg, fontSize: 13),
-              ),
-              if (count != null && count! > 0) ...[
-                Gaps.w6,
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: selected ? AppColors.white : AppColors.tint,
-                    borderRadius: Corners.rPill,
-                  ),
-                  child: Text(
-                    '$count',
-                    style: AppText.micro.copyWith(
-                      color: selected ? AppColors.ink : AppColors.ink3,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Toggle row used in settings and the apply sheet.
+/// A row with a label, a supporting line and a switch.
 class AppSwitchRow extends StatelessWidget {
   const AppSwitchRow({
     super.key,
     required this.title,
-    this.subtitle,
     required this.value,
     required this.onChanged,
+    this.subtitle,
+    this.icon,
   });
 
   final String title;
   final String? subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => onChanged(!value),
-      borderRadius: Corners.rMd,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppText.label),
-                  if (subtitle != null) ...[
-                    Gaps.h4,
-                    Text(subtitle!, style: AppText.caption),
-                  ],
-                ],
-              ),
+    return Row(
+      children: [
+        if (icon != null) ...[
+          Container(
+            width: 44,
+            height: 44,
+            decoration: const BoxDecoration(
+              color: AppColors.lavender,
+              borderRadius: Corners.tile,
             ),
-            Gaps.w12,
-            Switch(value: value, onChanged: onChanged),
-          ],
+            child: Icon(icon, size: 20, color: AppColors.accent),
+          ),
+          Gaps.w12,
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppText.bodyStrong),
+              if (subtitle != null) ...[
+                Gaps.h2,
+                Text(subtitle!, style: AppText.sub),
+              ],
+            ],
+          ),
         ),
-      ),
+        Switch(value: value, onChanged: onChanged),
+      ],
     );
   }
 }
 
-/// Star row for rating a venue.
 class StarRating extends StatelessWidget {
   const StarRating({
     super.key,
@@ -243,20 +169,20 @@ class StarRating extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: List.generate(5, (i) {
-        final filled = i < value;
-        return GestureDetector(
-          onTap: onChanged == null ? null : () => onChanged!(i + 1),
-          child: Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: Icon(
-              filled ? Icons.star_rounded : Icons.star_outline_rounded,
-              size: size,
-              color: filled ? AppColors.primary : AppColors.line2,
+      children: [
+        for (var i = 1; i <= 5; i++)
+          GestureDetector(
+            onTap: onChanged == null ? null : () => onChanged!(i),
+            child: Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Icon(
+                i <= value ? Icons.star_rounded : Icons.star_border_rounded,
+                size: size,
+                color: AppColors.amber,
+              ),
             ),
           ),
-        );
-      }),
+      ],
     );
   }
 }

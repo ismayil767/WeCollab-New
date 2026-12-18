@@ -1,35 +1,60 @@
 import 'package:flutter/material.dart';
 
-/// The WeCollab palette, mirrored from `web/src/index.css` so the app and the
-/// web product stay in step.
+/// Taken from the WeCollab creator app frames in Figma
+/// (file ADtSEoaMgD5MJUeEQnlgW5, "Joli Screens").
+///
+/// Ink, accent and amber are the same values the web app uses; the supporting
+/// greys, surfaces and pastels are the app's own.
 abstract final class AppColors {
+  // Text
   static const ink = Color(0xFF2A1A3E);
-  static const ink2 = Color(0xFF35254A);
-  static const ink3 = Color(0xFF4A3A5F);
-  static const body = Color(0xFF4F4560);
-  static const muted = Color(0xFF6E6680);
-  static const faint = Color(0xFF9A93A8);
+  static const body = Color(0xFF615673);
+  static const faint = Color(0xFF9D90AD);
+  static const disabled = Color(0xFFC2BACD);
 
-  static const line = Color(0xFFE9E5EF);
-  static const line2 = Color(0xFFDCD6E4);
-  static const page = Color(0xFFF7F5FA);
-  static const soft = Color(0xFFF9F8FC);
-  static const tint = Color(0xFFEFEBF4);
-
+  // Brand
   static const accent = Color(0xFF5E3A8C);
-  static const accentSoft = Color(0xFFECE5F5);
+  static const amber = Color(0xFFF7B844);
+  static const amberInk = Color(0xFF946200);
 
-  static const primary = Color(0xFFF7B844);
-  static const primaryHover = Color(0xFFEFAB2C);
-  static const primarySoft = Color(0xFFFDF3DC);
-  static const primaryInk = Color(0xFF7B5400);
-
-  static const success = Color(0xFF3D7A2A);
-  static const successSoft = Color(0xFFE5F3D9);
-  static const danger = Color(0xFFB3261E);
-  static const dangerSoft = Color(0xFFFBE3E1);
-  static const info = Color(0xFF2A5DB0);
-  static const infoSoft = Color(0xFFE1EBFA);
-
+  // Surfaces
   static const white = Color(0xFFFFFFFF);
+  static const page = Color(0xFFF5F3F8);
+  static const lavender = Color(0xFFF3EFF9);
+  static const lavenderDeep = Color(0xFFEADFF4);
+  static const surfaceAlt = Color(0xFFF8F7FB);
+
+  // Lines
+  static const line = Color(0xFFECE8F2);
+  static const line2 = Color(0xFFE8E3EF);
+  static const lineSoft = Color(0xFFF0EDF5);
+
+  // Status
+  static const green = Color(0xFF3B6D11);
+  static const greenSoft = Color(0xFFDCEBD5);
+  static const rose = Color(0xFF8A3B5E);
+  static const roseSoft = Color(0xFFF2E2EC);
+  static const sandInk = Color(0xFF8A5220);
+  static const sand = Color(0xFFF4E6CC);
+
+  /// Pastel fills for campaign thumbnails, category tiles and avatars.
+  static const pastels = <Color>[
+    Color(0xFFEADFF4), // lilac
+    Color(0xFFDCEBD5), // green
+    Color(0xFFF2E2EC), // pink
+    Color(0xFFDCE6F2), // blue
+    Color(0xFFF4E6CC), // sand
+    Color(0xFFF6DCD2), // peach
+    Color(0xFFE6F3DA), // mint
+    Color(0xFFFDE8EC), // blush
+  ];
+
+  /// A stable pastel for any string, so a venue keeps its colour.
+  static Color pastelFor(String seed) {
+    var h = 0;
+    for (final c in seed.codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
+    }
+    return pastels[h % pastels.length];
+  }
 }

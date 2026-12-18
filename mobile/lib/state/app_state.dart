@@ -75,6 +75,25 @@ class AppState extends ChangeNotifier {
   List<Booking> get needsYou =>
       _bookings.where((b) => b.status.isOpen && b.awaitingYou).toList();
 
+  // ---- Saved campaigns --------------------------------------------------
+  final Set<String> _saved = <String>{};
+  Set<String> get savedIds => _saved;
+  bool isSaved(String campaignId) => _saved.contains(campaignId);
+  List<Campaign> get savedCampaigns =>
+      _campaigns.where((c) => _saved.contains(c.id)).toList();
+
+  void toggleSaved(String campaignId) {
+    if (!_saved.remove(campaignId)) _saved.add(campaignId);
+    notifyListeners();
+  }
+
+  Campaign? campaignById(String id) {
+    for (final c in _campaigns) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
   Booking? bookingById(String id) {
     for (final b in _bookings) {
       if (b.id == id) return b;

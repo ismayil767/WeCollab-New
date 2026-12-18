@@ -6,8 +6,10 @@ import '../../theme/colors.dart';
 import '../../theme/spacing.dart';
 import '../../theme/typography.dart';
 import '../../widgets/buttons.dart';
+import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
 import 'signup_screen.dart';
+import 'social_row.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -17,8 +19,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _email = TextEditingController(text: 'leyla@wecollab.az');
-  final _password = TextEditingController(text: 'Password123!');
+  final _email = TextEditingController(text: 'aysel@mail.com');
+  final _password = TextEditingController(text: 'wecollab');
   bool _obscure = true;
   bool _busy = false;
   String? _error;
@@ -52,123 +54,138 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Log in')),
+      backgroundColor: AppColors.white,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(Insets.page),
+        child: Column(
           children: [
-            const Text('Welcome back', style: AppText.h1),
-            Gaps.h6,
-            const Text(
-              'Your applications, visits and deliverables are waiting.',
-              style: AppText.bodyMd,
-            ),
-            Gaps.h24,
-            AppField(
-              label: 'Email',
-              child: AppTextField(
-                controller: _email,
-                hintText: 'you@example.com',
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-              ),
-            ),
-            Gaps.h16,
-            AppField(
-              label: 'Password',
-              error: _error,
-              child: AppTextField(
-                controller: _password,
-                hintText: 'Your password',
-                obscureText: _obscure,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submit(),
-                suffix: IconButton(
-                  icon: Icon(
-                    _obscure
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    size: 18,
-                    color: AppColors.ink3,
+            const ScreenHeader(),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  Layout.gutter,
+                  32,
+                  Layout.gutter,
+                  24,
+                ),
+                children: [
+                  Text('Welcome back', style: AppText.title),
+                  Gaps.h12,
+                  Text(
+                    'Log in to see your collabs and new campaigns.',
+                    style: AppText.body,
                   ),
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                ),
-              ),
-            ),
-            Gaps.h8,
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Password reset goes through the API.'),
+                  Gaps.h28,
+                  const SocialRow(),
+                  Gaps.h28,
+                  const _OrDivider(),
+                  Gaps.h28,
+                  AppField(
+                    label: 'Email',
+                    child: AppTextField(
+                      controller: _email,
+                      hintText: 'aysel@mail.com',
+                      keyboardType: TextInputType.emailAddress,
+                      filled: true,
+                      autofillHints: const [AutofillHints.email],
+                    ),
                   ),
-                ),
-                child: Text(
-                  'Forgot password?',
-                  style: AppText.label.copyWith(color: AppColors.accent),
-                ),
-              ),
-            ),
-            Gaps.h16,
-            AppButton(
-              label: 'Log in',
-              block: true,
-              size: AppButtonSize.lg,
-              loading: _busy,
-              onPressed: _submit,
-            ),
-            Gaps.h24,
-            Row(
-              children: const [
-                Expanded(child: Divider()),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: Text('or', style: AppText.caption),
-                ),
-                Expanded(child: Divider()),
-              ],
-            ),
-            Gaps.h16,
-            AppButton(
-              label: 'Continue with Instagram',
-              icon: Icons.camera_alt_outlined,
-              block: true,
-              size: AppButtonSize.lg,
-              variant: AppButtonVariant.secondary,
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Instagram sign-in runs through the API OAuth flow.',
-                  ),
-                ),
-              ),
-            ),
-            Gaps.h24,
-            Center(
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pushReplacement(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const SignupScreen(),
-                  ),
-                ),
-                child: Text.rich(
-                  TextSpan(
-                    text: 'New here? ',
-                    style: AppText.bodySm,
+                  Gaps.h20,
+                  Row(
                     children: [
-                      TextSpan(
-                        text: 'Create an account',
-                        style: AppText.label.copyWith(color: AppColors.accent),
+                      Expanded(child: Text('Password', style: AppText.h5)),
+                      LinkButton(
+                        label: 'Forgot password?',
+                        onPressed: () {},
                       ),
                     ],
                   ),
-                ),
+                  Gaps.h10,
+                  AppTextField(
+                    controller: _password,
+                    obscureText: _obscure,
+                    filled: true,
+                    autofillHints: const [AutofillHints.password],
+                    suffix: IconButton(
+                      icon: Icon(
+                        _obscure
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 18,
+                      ),
+                      color: AppColors.body,
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    Gaps.h12,
+                    Text(
+                      _error!,
+                      style: AppText.small.copyWith(color: AppColors.rose),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Layout.gutter,
+                0,
+                Layout.gutter,
+                16,
+              ),
+              child: Column(
+                children: [
+                  AppButton(
+                    label: 'Continue',
+                    loading: _busy,
+                    onPressed: _busy ? null : _submit,
+                  ),
+                  Gaps.h16,
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).pushReplacement(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SignupScreen(),
+                      ),
+                    ),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'New to WeCollab? ',
+                            style: AppText.body,
+                          ),
+                          TextSpan(
+                            text: 'Create account',
+                            style: AppText.bodyStrong,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _OrDivider extends StatelessWidget {
+  const _OrDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Expanded(child: Divider(height: 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Text('or with email', style: AppText.sub),
+        ),
+        const Expanded(child: Divider(height: 1)),
+      ],
     );
   }
 }

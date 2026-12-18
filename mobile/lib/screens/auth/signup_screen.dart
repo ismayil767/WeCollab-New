@@ -6,7 +6,10 @@ import '../../theme/colors.dart';
 import '../../theme/spacing.dart';
 import '../../theme/typography.dart';
 import '../../widgets/buttons.dart';
+import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
+import 'login_screen.dart';
+import 'social_row.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -31,11 +34,6 @@ class _SignupScreenState extends State<SignupScreen> {
     super.dispose();
   }
 
-  bool get _valid =>
-      _name.text.trim().length > 1 &&
-      _email.text.contains('@') &&
-      _password.text.length >= 8;
-
   Future<void> _submit() async {
     setState(() {
       _busy = true;
@@ -52,7 +50,8 @@ class _SignupScreenState extends State<SignupScreen> {
     } else {
       setState(() {
         _busy = false;
-        _error = context.read<AppState>().error ?? 'Could not sign you up.';
+        _error =
+            context.read<AppState>().error ?? 'Could not create the account.';
       });
     }
   }
@@ -60,74 +59,117 @@ class _SignupScreenState extends State<SignupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create account')),
+      backgroundColor: AppColors.white,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(Insets.page),
+        child: Column(
           children: [
-            const Text('Join WeCollab', style: AppText.h1),
-            Gaps.h6,
-            const Text(
-              'Takes a minute. You can connect Instagram and TikTok after.',
-              style: AppText.bodyMd,
-            ),
-            Gaps.h24,
-            AppField(
-              label: 'Full name',
-              child: AppTextField(
-                controller: _name,
-                hintText: 'Leyla Karimova',
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => setState(() {}),
-              ),
-            ),
-            Gaps.h16,
-            AppField(
-              label: 'Email',
-              child: AppTextField(
-                controller: _email,
-                hintText: 'you@example.com',
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                onChanged: (_) => setState(() {}),
-              ),
-            ),
-            Gaps.h16,
-            AppField(
-              label: 'Password',
-              hint: 'At least 8 characters.',
-              error: _error,
-              child: AppTextField(
-                controller: _password,
-                hintText: 'Choose a password',
-                obscureText: _obscure,
-                onChanged: (_) => setState(() {}),
-                suffix: IconButton(
-                  icon: Icon(
-                    _obscure
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    size: 18,
-                    color: AppColors.ink3,
-                  ),
-                  onPressed: () => setState(() => _obscure = !_obscure),
+            const ScreenHeader(),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  Layout.gutter,
+                  32,
+                  Layout.gutter,
+                  24,
                 ),
+                children: [
+                  Text('Create your account', style: AppText.title),
+                  Gaps.h12,
+                  Text(
+                    'Apply to campaigns around Baku and keep track of every '
+                    'collab in one place.',
+                    style: AppText.body,
+                  ),
+                  Gaps.h28,
+                  const SocialRow(),
+                  Gaps.h28,
+                  AppField(
+                    label: 'Name',
+                    child: AppTextField(
+                      controller: _name,
+                      hintText: 'Aysel Mammadova',
+                      filled: true,
+                      autofillHints: const [AutofillHints.name],
+                    ),
+                  ),
+                  Gaps.h20,
+                  AppField(
+                    label: 'Email',
+                    child: AppTextField(
+                      controller: _email,
+                      hintText: 'you@mail.com',
+                      keyboardType: TextInputType.emailAddress,
+                      filled: true,
+                      autofillHints: const [AutofillHints.email],
+                    ),
+                  ),
+                  Gaps.h20,
+                  AppField(
+                    label: 'Password',
+                    hint: 'At least 8 characters.',
+                    child: AppTextField(
+                      controller: _password,
+                      obscureText: _obscure,
+                      filled: true,
+                      autofillHints: const [AutofillHints.newPassword],
+                      suffix: IconButton(
+                        icon: Icon(
+                          _obscure
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 18,
+                        ),
+                        color: AppColors.body,
+                        onPressed: () =>
+                            setState(() => _obscure = !_obscure),
+                      ),
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    Gaps.h12,
+                    Text(
+                      _error!,
+                      style: AppText.small.copyWith(color: AppColors.rose),
+                    ),
+                  ],
+                ],
               ),
             ),
-            Gaps.h24,
-            AppButton(
-              label: 'Create account',
-              block: true,
-              size: AppButtonSize.lg,
-              loading: _busy,
-              onPressed: _valid ? _submit : null,
-            ),
-            Gaps.h16,
-            Text(
-              'By continuing you agree to the WeCollab terms and privacy '
-              'policy.',
-              style: AppText.caption,
-              textAlign: TextAlign.center,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Layout.gutter,
+                0,
+                Layout.gutter,
+                16,
+              ),
+              child: Column(
+                children: [
+                  AppButton(
+                    label: 'Create account',
+                    loading: _busy,
+                    onPressed: _busy ? null : _submit,
+                  ),
+                  Gaps.h16,
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).pushReplacement(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LoginScreen(),
+                      ),
+                    ),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Already have an account? ',
+                            style: AppText.body,
+                          ),
+                          TextSpan(text: 'Log in', style: AppText.bodyStrong),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

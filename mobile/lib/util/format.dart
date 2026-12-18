@@ -5,6 +5,7 @@ final _dayMonthYear = DateFormat('d MMM yyyy');
 final _weekdayLong = DateFormat('EEEE d MMMM');
 final _time = DateFormat('HH:mm');
 final _weekdayShort = DateFormat('EEE');
+final _weekdayLongOnly = DateFormat('EEEE');
 
 abstract final class Fmt {
   /// 18 400 -> "18.4k", 1 240 000 -> "1.2M"
@@ -72,6 +73,33 @@ abstract final class Fmt {
       return '${diff.inHours} ${_plural(diff.inHours, 'hour')} left';
     }
     return 'Closing soon';
+  }
+
+  /// Inbox timestamp: "2h", "Yesterday", "10 Dec".
+  static String inboxTime(DateTime d) {
+    final now = DateTime.now();
+    final diff = now.difference(d);
+    if (diff.inHours < 1) return '${diff.inMinutes.clamp(1, 59)}m';
+    if (diff.inHours < 24 && now.day == d.day) return '${diff.inHours}h';
+    final today = DateTime(now.year, now.month, now.day);
+    final that = DateTime(d.year, d.month, d.day);
+    final days = today.difference(that).inDays;
+    if (days == 0) return '${diff.inHours}h';
+    if (days == 1) return 'Yesterday';
+    if (days < 7) return _weekdayShort.format(d);
+    return _dayMonth.format(d);
+  }
+
+  /// Inbox day header: "TODAY", "YESTERDAY", "THURSDAY", "10 DECEMBER".
+  static String dayGroup(DateTime d) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final that = DateTime(d.year, d.month, d.day);
+    final days = today.difference(that).inDays;
+    if (days == 0) return 'TODAY';
+    if (days == 1) return 'YESTERDAY';
+    if (days < 7) return _weekdayLongOnly.format(d).toUpperCase();
+    return _dayMonth.format(d).toUpperCase();
   }
 
   static String _plural(int n, String word) => n == 1 ? word : '${word}s';

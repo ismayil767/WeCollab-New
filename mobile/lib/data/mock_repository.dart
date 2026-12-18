@@ -93,8 +93,9 @@ class MockCreatorRepository implements CreatorRepository {
     String? district,
     bool matchesOnly = false,
   }) async {
-    final applied = _bookings.map((b) => b.campaign.id).toSet();
-    var list = mockCampaigns.where((c) => !applied.contains(c.id)).toList();
+    // The feed shows every open campaign, as the design does; a campaign you
+    // have already applied to is marked on its detail screen instead.
+    var list = mockCampaigns.toList();
 
     if (query != null && query.trim().isNotEmpty) {
       final q = query.toLowerCase();
@@ -111,15 +112,13 @@ class MockCreatorRepository implements CreatorRepository {
           .toList();
     }
     if (types.isNotEmpty) {
-      list = list.where((c) => types.contains(c.type.label)).toList();
+      list = list.where((c) => types.contains(c.type.name)).toList();
     }
     if (district != null) {
       list = list.where((c) => c.venue.district == district).toList();
     }
     if (matchesOnly) {
-      list = list
-          .where((c) => _creator.followers >= c.minFollowers)
-          .toList();
+      list = list.where((c) => c.matchScore >= 80).toList();
     }
     list.sort((a, b) => b.matchScore.compareTo(a.matchScore));
     return _wait(list);

@@ -5,55 +5,58 @@ import 'package:wecollab_creator/app.dart';
 import 'package:wecollab_creator/data/mock_repository.dart';
 import 'package:wecollab_creator/state/app_state.dart';
 
+Widget _app(AppState state) => ChangeNotifierProvider<AppState>.value(
+      value: state,
+      child: const WeCollabCreatorApp(),
+    );
+
 void main() {
-  Widget harness() => ChangeNotifierProvider(
-        create: (_) =>
-            AppState(MockCreatorRepository(latency: Duration.zero))
-              ..bootstrap(),
-        child: const WeCollabCreatorApp(),
-      );
-
-  testWidgets('starts on the welcome screen', (tester) async {
-    await tester.pumpWidget(harness());
+  testWidgets('welcome screen is the way in', (tester) async {
+    final state = AppState(MockCreatorRepository(latency: Duration.zero));
+    await tester.pumpWidget(_app(state));
     await tester.pumpAndSettle();
-    expect(find.text('Create your creator account'), findsOneWidget);
+
+    expect(find.text('Create account'), findsOneWidget);
+    expect(find.text('I already have an account'), findsOneWidget);
   });
 
-  testWidgets('signs in and lands on Discover', (tester) async {
-    await tester.pumpWidget(harness());
+  testWidgets('signing in lands on the feed', (tester) async {
+    final state = AppState(MockCreatorRepository(latency: Duration.zero));
+    await tester.pumpWidget(_app(state));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('I already have an account'));
+    await state.signIn('aysel@mail.com', 'wecollab');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Log in'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Campaigns for you'), findsOneWidget);
-    expect(find.text('Coffee and cake for two'), findsWidgets);
+    expect(find.text('WeCollab'), findsWidgets);
+    expect(find.text('Near you'), findsOneWidget);
+    expect(find.text('Explore'), findsOneWidget);
   });
 
-  test('mock repository hides campaigns already applied to', () async {
-    final repo = MockCreatorRepository(latency: Duration.zero);
-    await repo.signIn(email: 'a@b.az', password: 'Password123!');
-    final open = await repo.campaigns();
-    final bookings = await repo.bookings();
-    final appliedTo = bookings.map((b) => b.campaign.id).toSet();
-    expect(open.any((c) => appliedTo.contains(c.id)), isFalse);
-  });
+  test('applying creates a booking for that campaign', () async {
+    final state = AppState(MockCreatorRepository(latency: Duration.zero));
+    await state.signIn('aysel@mail.com', 'wecollab');
 
-  test('applying moves a campaign out of discover', () async {
-    final repo = MockCreatorRepository(latency: Duration.zero);
-    await repo.signIn(email: 'a@b.az', password: 'Password123!');
-    final before = await repo.campaigns();
-    final target = before.first;
-    await repo.apply(
+    final target = state.campaigns.first;
+    final before = state.bookings.length;
+    await state.apply(
       campaignId: target.id,
       slots: [DateTime.now().add(const Duration(days: 2))],
       guests: 1,
     );
-    final after = await repo.campaigns();
-    expect(after.any((c) => c.id == target.id), isFalse);
-    expect(after.length, before.length - 1);
+
+    expect(state.bookings.length, before + 1);
+    expect(state.bookings.first.campaign.id, target.id);
+  });
+
+  test('saving a campaign is remembered', () async {
+    final state = AppState(MockCreatorRepository(latency: Duration.zero));
+    await state.signIn('aysel@mail.com', 'wecollab');
+
+    final id = state.campaigns.first.id;
+    expect(state.isSaved(id), isFalse);
+    state.toggleSaved(id);
+    expect(state.isSaved(id), isTrue);
+    expect(state.savedCampaigns.single.id, id);
   });
 }

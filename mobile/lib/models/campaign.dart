@@ -62,6 +62,15 @@ class Campaign {
     this.requirements = const [],
     this.matchScore = 0,
     this.postedAt,
+    this.perk,
+    this.perkWorth,
+    this.guestNote,
+    this.tagHandle,
+    this.daysLabel = 'Any day',
+    this.bookAheadLabel = 'At least 2 days',
+    this.venueNote,
+    this.minAge = 18,
+    this.saved = false,
   });
 
   final String id;
@@ -92,6 +101,29 @@ class Campaign {
   final int matchScore;
   final DateTime? postedAt;
 
+  /// "Brunch for two, drinks included" — the headline of "You get".
+  final String? perk;
+
+  /// "Worth up to 80 AZN".
+  final String? perkWorth;
+
+  /// "Bring a friend to film with".
+  final String? guestNote;
+
+  /// The handle the creator must tag, e.g. @cupcup.baku.
+  final String? tagHandle;
+
+  /// "Any day", "Weekdays only".
+  final String daysLabel;
+
+  /// "At least 2 days".
+  final String bookAheadLabel;
+
+  /// The venue's own note on Campaign detail.
+  final String? venueNote;
+  final int minAge;
+  final bool saved;
+
   int get spotsLeft => (creatorsNeeded - spotsTaken).clamp(0, creatorsNeeded);
   bool get isFull => spotsLeft == 0;
   bool get isOngoing => endDate == null;
@@ -108,4 +140,61 @@ class Campaign {
         : '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
     return 'In exchange for $joined';
   }
+}
+
+extension CampaignView on Campaign {
+  /// "2 of 3 spots left", as on Campaign detail.
+  String get spotsLabel => spotsLeft == 0
+      ? 'Full'
+      : '$spotsLeft of $creatorsNeeded spot${creatorsNeeded > 1 ? 's' : ''} left';
+
+  /// "2 spots left", the dark pill on a feed card.
+  String get spotsShort =>
+      '$spotsLeft spot${spotsLeft == 1 ? '' : 's'} left';
+
+  /// "1 Reel · 3 Stories · 150 AZN fee" — the hero subline.
+  String get heroLine {
+    final parts = deliverables.map((d) => d.shortLabel).toList();
+    if (fee != null && fee! > 0) parts.add('$fee AZN fee');
+    return parts.join(' · ');
+  }
+
+  Campaign toggleSaved() => copyWithSaved(!saved);
+
+  Campaign copyWithSaved(bool value) => Campaign(
+        id: id,
+        name: name,
+        venue: venue,
+        type: type,
+        status: status,
+        offerSummary: offerSummary,
+        details: details,
+        cover: cover,
+        deliverables: deliverables,
+        gallery: gallery,
+        tiers: tiers,
+        categories: categories,
+        creatorsNeeded: creatorsNeeded,
+        spotsTaken: spotsTaken,
+        minFollowers: minFollowers,
+        fee: fee,
+        guestsAllowed: guestsAllowed,
+        startDate: startDate,
+        endDate: endDate,
+        applicationDeadline: applicationDeadline,
+        contentDueDays: contentDueDays,
+        autoApprove: autoApprove,
+        requirements: requirements,
+        matchScore: matchScore,
+        postedAt: postedAt,
+        perk: perk,
+        perkWorth: perkWorth,
+        guestNote: guestNote,
+        tagHandle: tagHandle,
+        daysLabel: daysLabel,
+        bookAheadLabel: bookAheadLabel,
+        venueNote: venueNote,
+        minAge: minAge,
+        saved: value,
+      );
 }
