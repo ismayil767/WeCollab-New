@@ -25,8 +25,11 @@ void main() {
     await tester.pumpWidget(_app(state));
     await tester.pumpAndSettle();
 
-    await state.signIn('aysel@mail.com', 'wecollab');
-    await tester.pumpAndSettle();
+    // testWidgets runs in fake async, so a real awaited Future.delayed would
+    // never complete; runAsync lets the mock backend's timers fire.
+    await tester.runAsync(() => state.signIn('aysel@mail.com', 'wecollab'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('WeCollab'), findsWidgets);
     expect(find.text('Near you'), findsOneWidget);
