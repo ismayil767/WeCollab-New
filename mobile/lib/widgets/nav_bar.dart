@@ -34,6 +34,7 @@ class FloatingNavBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Center(
+          heightFactor: 1,
           child: Container(
             height: 60,
             padding: const EdgeInsets.symmetric(horizontal: 7),

@@ -238,8 +238,7 @@ class _Body extends StatelessWidget {
         Gaps.h8,
         for (final d in campaign.deliverables)
           SpecRow(
-            label: '${d.platform.label} ${d.type.label}'
-                '${d.count > 1 ? 's' : ''}',
+            label: '${d.platform.label} ${d.typeLabel}',
             value: '× ${d.count}',
           ),
         if (campaign.tagHandle != null)

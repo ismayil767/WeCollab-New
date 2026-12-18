@@ -15,9 +15,12 @@ class Deliverable {
   final Platform platform;
   final String? note;
 
-  String get label =>
-      '$count ${type.label}${count > 1 ? 's' : ''} on ${platform.label}';
-  String get shortLabel => '$count ${type.label}${count > 1 ? 's' : ''}';
+  /// "Reel" for one, "Reels" / "Stories" for several.
+  String get typeLabel =>
+      count == 1 ? type.label : (type == ContentType.story ? 'Stories' : '${type.label}s');
+
+  String get label => '$count $typeLabel on ${platform.label}';
+  String get shortLabel => '$count $typeLabel';
 }
 
 /// A follower tier the venue pays or rewards against.

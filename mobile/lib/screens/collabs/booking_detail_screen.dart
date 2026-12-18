@@ -481,7 +481,7 @@ class _WhatYouPost extends StatelessWidget {
           ),
           for (final d in c.deliverables) ...[
             SpecRow(
-              label: '${d.platform.label} ${d.type.label}',
+              label: '${d.platform.label} ${d.typeLabel}',
               value: '× ${d.count}',
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
