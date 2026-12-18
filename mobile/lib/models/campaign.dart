@@ -1,0 +1,111 @@
+import 'enums.dart';
+import 'venue.dart';
+
+/// One deliverable the venue asks for, e.g. "1 Reel on Instagram".
+class Deliverable {
+  const Deliverable({
+    required this.count,
+    required this.type,
+    required this.platform,
+    this.note,
+  });
+
+  final int count;
+  final ContentType type;
+  final Platform platform;
+  final String? note;
+
+  String get label =>
+      '$count ${type.label}${count > 1 ? 's' : ''} on ${platform.label}';
+  String get shortLabel => '$count ${type.label}${count > 1 ? 's' : ''}';
+}
+
+/// A follower tier the venue pays or rewards against.
+class OfferTier {
+  const OfferTier({
+    required this.platform,
+    required this.minFollowers,
+    required this.reward,
+    this.fee,
+  });
+
+  final Platform platform;
+  final int minFollowers;
+  final String reward;
+  final int? fee;
+}
+
+class Campaign {
+  const Campaign({
+    required this.id,
+    required this.name,
+    required this.venue,
+    required this.type,
+    required this.status,
+    required this.offerSummary,
+    required this.details,
+    required this.cover,
+    required this.deliverables,
+    this.gallery = const [],
+    this.tiers = const [],
+    this.categories = const [],
+    this.creatorsNeeded = 2,
+    this.spotsTaken = 0,
+    this.minFollowers = 0,
+    this.fee,
+    this.guestsAllowed = 2,
+    this.startDate,
+    this.endDate,
+    this.applicationDeadline,
+    this.contentDueDays = 5,
+    this.autoApprove = false,
+    this.requirements = const [],
+    this.matchScore = 0,
+    this.postedAt,
+  });
+
+  final String id;
+  final String name;
+  final Venue venue;
+  final CampaignType type;
+  final CampaignStatus status;
+  final String offerSummary;
+  final String details;
+  final String cover;
+  final List<String> gallery;
+  final List<Deliverable> deliverables;
+  final List<OfferTier> tiers;
+  final List<String> categories;
+  final int creatorsNeeded;
+  final int spotsTaken;
+  final int minFollowers;
+  final int? fee;
+  final int guestsAllowed;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final DateTime? applicationDeadline;
+  final int contentDueDays;
+  final bool autoApprove;
+  final List<String> requirements;
+
+  /// 0–100. How well the campaign fits the signed-in creator.
+  final int matchScore;
+  final DateTime? postedAt;
+
+  int get spotsLeft => (creatorsNeeded - spotsTaken).clamp(0, creatorsNeeded);
+  bool get isFull => spotsLeft == 0;
+  bool get isOngoing => endDate == null;
+
+  String get deliverablesLabel =>
+      deliverables.map((d) => d.shortLabel).join(' · ');
+
+  /// "In exchange for 1 Reel and 2 Stories"
+  String get exchangeLabel {
+    if (deliverables.isEmpty) return offerSummary;
+    final parts = deliverables.map((d) => d.shortLabel).toList();
+    final joined = parts.length == 1
+        ? parts.first
+        : '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
+    return 'In exchange for $joined';
+  }
+}
