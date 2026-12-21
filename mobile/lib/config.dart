@@ -1,9 +1,13 @@
-/// Run against the on-device mock backend (the default) or the WeCollab API.
+/// Which backend the app talks to.
 ///
-///   flutter run --dart-define=USE_MOCK=false \
-///               --dart-define=API_BASE_URL=http://localhost:5274
+/// By default it uses the WeCollab API (`api/`), so what you do here shows up
+/// in the venue dashboard and vice versa. For a design pass with nothing else
+/// running, switch to the on-device sample data:
 ///
-/// The API has no creator-facing endpoints yet, so `false` will throw as soon
-/// as a screen asks for data. See README.md.
+///   flutter run --dart-define=USE_MOCK=true
+///
+/// The API address defaults to http://10.0.2.2:5274 on an Android emulator and
+/// http://localhost:5274 elsewhere; override it with
+/// `--dart-define=API_BASE_URL=http://192.168.1.20:5274` (e.g. a real phone).
 const bool kUseMockBackend =
-    bool.fromEnvironment('USE_MOCK', defaultValue: true);
+    bool.fromEnvironment('USE_MOCK', defaultValue: false);

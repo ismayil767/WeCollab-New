@@ -25,7 +25,7 @@ class ApiException implements Exception {
   final int statusCode;
   final String message;
   @override
-  String toString() => 'API $statusCode: $message';
+  String toString() => message;
 }
 
 class ApiClient {
@@ -58,27 +58,43 @@ class ApiClient {
         .replace(queryParameters: params.isEmpty ? null : params);
   }
 
-  Future<dynamic> get(String path, [Map<String, dynamic>? query]) async =>
-      _decode(await _client.get(_uri(path, query), headers: _headers));
+  Future<dynamic> get(String path, [Map<String, dynamic>? query]) =>
+      _send(() => _client.get(_uri(path, query), headers: _headers));
 
-  Future<dynamic> post(String path, [Object? body]) async => _decode(
-        await _client.post(
-          _uri(path),
-          headers: _headers,
-          body: body == null ? null : jsonEncode(body),
-        ),
-      );
+  Future<dynamic> post(String path, [Object? body]) => _send(() => _client.post(
+        _uri(path),
+        headers: _headers,
+        body: body == null ? null : jsonEncode(body),
+      ));
 
-  Future<dynamic> put(String path, [Object? body]) async => _decode(
-        await _client.put(
-          _uri(path),
-          headers: _headers,
-          body: body == null ? null : jsonEncode(body),
-        ),
+  Future<dynamic> put(String path, [Object? body]) => _send(() => _client.put(
+        _uri(path),
+        headers: _headers,
+        body: body == null ? null : jsonEncode(body),
+      ));
+
+  /// Runs a request and turns "the server isn't there" into a message a person
+  /// can act on, rather than a raw socket error.
+  Future<dynamic> _send(Future<http.Response> Function() request) async {
+    final http.Response res;
+    try {
+      res = await request().timeout(const Duration(seconds: 20));
+    } on Exception {
+      throw ApiException(
+        0,
+        "Can't reach the WeCollab server at $baseUrl. Is the API running?",
       );
+    }
+    return _decode(res);
+  }
 
   dynamic _decode(http.Response res) {
-    final body = res.body.isEmpty ? null : jsonDecode(res.body);
+    Object? body;
+    try {
+      body = res.body.isEmpty ? null : jsonDecode(res.body);
+    } on FormatException {
+      body = null; // an HTML error page, say; the status code still tells the story
+    }
     if (res.statusCode >= 400) {
       final message = body is Map && body['message'] is String
           ? body['message'] as String

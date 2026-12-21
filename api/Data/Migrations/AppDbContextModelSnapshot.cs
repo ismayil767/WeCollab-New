@@ -144,6 +144,9 @@ namespace WeCollab.Api.Data.Migrations
                     b.Property<Guid>("CreatorId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("CreatorRating")
+                        .HasColumnType("integer");
+
                     b.Property<string>("DeclineNote")
                         .HasColumnType("text");
 
@@ -506,12 +509,18 @@ namespace WeCollab.Api.Data.Migrations
                     b.Property<string>("TikTok")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("Verified")
                         .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Handle")
+                        .IsUnique();
+
+                    b.HasIndex("UserId")
                         .IsUnique();
 
                     b.ToTable("Creators");

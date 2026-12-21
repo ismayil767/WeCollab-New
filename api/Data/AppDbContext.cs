@@ -38,6 +38,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Campaign>().HasMany(c => c.Bookings).WithOne(x => x.Campaign).HasForeignKey(x => x.CampaignId);
         b.Entity<Booking>().HasMany(x => x.Content).WithOne(c => c.Booking).HasForeignKey(c => c.BookingId);
         b.Entity<Creator>().HasIndex(c => c.Handle).IsUnique();
+        b.Entity<Creator>().HasIndex(c => c.UserId).IsUnique();
         b.Entity<BlogPost>().HasIndex(p => p.Slug).IsUnique();
         b.Entity<Campaign>().Property(c => c.ConfigJson).HasColumnType("jsonb");
         b.Entity<Creator>().Property(c => c.AgeJson).HasColumnType("jsonb");

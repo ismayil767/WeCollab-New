@@ -107,6 +107,8 @@ public class Location
 public class Creator
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    /// <summary>The login behind this profile, set for creators who use the mobile app.</summary>
+    public Guid? UserId { get; set; }
     public string Name { get; set; } = "";
     public string Handle { get; set; } = "";
     public string? AvatarUrl { get; set; }
@@ -194,6 +196,8 @@ public class Booking
     public DateTime? FeedbackAt { get; set; }
     public string CreatorFeedbackTagsJson { get; set; } = "[]";
     public string? CreatorFeedback { get; set; }
+    /// <summary>1-5 stars the creator gave the venue.</summary>
+    public int? CreatorRating { get; set; }
     public DateTime? CreatorFeedbackAt { get; set; }
     public string? ReportReason { get; set; }
     public string? ReportNote { get; set; }

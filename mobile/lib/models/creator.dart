@@ -1,3 +1,4 @@
+import '../data/media.dart';
 import 'review.dart';
 
 class Creator {
@@ -113,7 +114,7 @@ class Creator {
         id: '${j['id']}',
         name: j['name'] as String? ?? '',
         handle: j['handle'] as String? ?? '',
-        avatar: j['avatarUrl'] as String?,
+        avatar: resolveMedia(j['avatarUrl'] as String?),
         bio: j['bio'] as String?,
         city: j['city'] as String? ?? 'Baku',
         verified: j['verified'] as bool? ?? true,
@@ -134,5 +135,25 @@ class Creator {
         rating: (j['rating'] as num?)?.toDouble() ?? 0,
         email: j['email'] as String? ?? '',
         phone: j['phone'] as String?,
+        interests: (j['interests'] as List? ?? const [])
+            .map((e) => '$e')
+            .toList(),
+        portfolio: (j['portfolio'] as List? ?? const [])
+            .map((e) => resolveMedia('$e'))
+            .whereType<String>()
+            .toList(),
+        reviews: (j['reviews'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map((r) => Review(
+                  venueName: r['venueName'] as String? ?? '',
+                  rating: (r['rating'] as num?)?.toInt() ?? 0,
+                  quote: r['quote'] as String? ?? '',
+                  campaignName: r['campaignName'] as String? ?? '',
+                  at: DateTime.tryParse('${r['at']}')?.toLocal() ??
+                      DateTime.now(),
+                ))
+            .toList(),
+        completionRate: (j['completionRate'] as num?)?.toInt() ?? 0,
+        memberSince: DateTime.tryParse('${j['memberSince']}')?.toLocal(),
       );
 }
