@@ -14,15 +14,23 @@ flutter pub get
 flutter run
 ```
 
-It starts on an in-memory backend, so nothing else has to be running. To point
-it at the real API instead:
+It talks to the real API by default (see below). To try it without any server,
+use the in-memory backend:
 
 ```powershell
-flutter run --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=http://localhost:5274
+flutter run --dart-define=USE_MOCK=true
 ```
 
-On an Android emulator the host is reached at `10.0.2.2`, which is the default
-when no `API_BASE_URL` is given.
+On an Android emulator the host is reached at `10.0.2.2:5274`, which is the
+default when no `API_BASE_URL` is given. On the emulator add
+`--no-enable-impeller`, because Impeller's OpenGLES path renders a black
+screen on it:
+
+```powershell
+flutter run -d emulator-5554 --no-enable-impeller
+```
+
+Demo login (seeded by the API): `aysel@mail.com` / `wecollab`.
 
 ## Design notes
 
@@ -69,35 +77,42 @@ lib/
     profile/      profile and edit
 ```
 
-## The API it expects
+## The API
 
-`USE_MOCK=false` points `ApiCreatorRepository` at these routes. **None of them
-exist yet** — the API in `api/` is entirely business-facing, with no creator
-auth. Each unbuilt route throws `UnimplementedError` rather than failing
-quietly.
+Start Postgres and the API as the root README describes
+(`dotnet run --launch-profile http` in `api/`; it migrates and seeds itself).
+`ApiCreatorRepository` uses these routes, all under `/api/creator` and
+creator-only:
 
 | Method | Route |
 |---|---|
-| POST | `/api/creator/auth/login` |
-| POST | `/api/creator/auth/register` |
-| GET | `/api/creator/me` |
-| PUT | `/api/creator/me` |
-| GET | `/api/creator/campaigns` |
-| GET | `/api/creator/campaigns/{id}` |
-| GET | `/api/creator/bookings` |
-| POST | `/api/creator/bookings` |
-| POST | `/api/creator/bookings/{id}/accept-slot` |
-| POST | `/api/creator/bookings/{id}/withdraw` |
-| POST | `/api/creator/bookings/{id}/content` |
-| POST | `/api/creator/bookings/{id}/rating` |
-| GET | `/api/creator/notifications` |
+| POST | `auth/login`, `auth/register` |
+| POST | `auth/verify`, `auth/resend` (email code) |
+| GET / PUT / DELETE | `me` |
+| POST | `me/submit` (send the profile for review) |
+| GET | `campaigns`, `campaigns/{id}` |
+| GET / POST | `bookings` |
+| POST | `bookings/{id}/accept-slot`, `/withdraw`, `/content`, `/rating`, `/report` |
+| GET | `content`, `notifications` |
+| GET | `venues/{id}`, `blocked-venues` |
+| POST / DELETE | `venues/{id}/block` |
+| POST | `venues/{id}/report`, `support` |
+
+Forgot password uses the shared `/api/auth/forgot`, `/forgot/verify` and
+`/reset` routes, and Settings > Set password uses `/api/settings/password`.
+In Development the API returns the 6-digit codes in the response, because no
+mail provider is configured, and the app shows them on screen.
 
 ## Known gaps
 
-Screens in the Figma file that are not built yet: the multi-step Onboarding
-(Verify, Connect accounts, About, Interests, Notifications, Queue, Approved,
-Refused), Forgot password, Venue profile, Saved campaigns, Portfolio, Invite a
-friend, and the Settings tree.
+- The Figma frames for Venue profile, Profile sub-pages, Settings, Apply,
+  Filters and Campaign could not be fetched (Figma's API rate limit), so those
+  screens follow the app's own conventions rather than the comps. Compare them
+  once the limit resets.
+- Calendar and Directions copy the details to the clipboard (no plugin yet).
+- The session token is kept in memory, so the app asks you to sign in again
+  after a restart.
+- Notification switches in Settings are kept on the device only.
 
 Images are the web app's photos copied into `assets/img/`; where one is
 missing a card falls back to a pastel tile, which is also how the comps show

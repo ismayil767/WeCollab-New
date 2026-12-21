@@ -12,7 +12,7 @@ namespace WeCollab.Api.Controllers;
 public record CreatorSignupRequest(string Name, string Email, string Password);
 public record CreatorProfileRequest(
     string? Name, string? Handle, string? Bio, string? City, string? Instagram, string? TikTok,
-    List<string>? Categories, string? Phone, string? AvatarUrl);
+    List<string>? Categories, string? Phone, string? AvatarUrl, string? Language);
 public record CreatorApplyRequest(Guid CampaignId, List<DateTime>? Slots, int? Guests, string? Message);
 public record CreatorSlotRequest(DateTime Slot);
 public record CreatorWithdrawRequest(string? Reason);
@@ -25,7 +25,7 @@ public record CreatorRatingRequest(int Rating, string? Feedback);
 /// creator's side, so an application sent here shows up in the venue's dashboard and vice versa.
 /// </summary>
 [Route("api/creator")]
-public class CreatorAppController(AppDbContext db, AuthService auth) : AppController(db)
+public partial class CreatorAppController(AppDbContext db, AuthService auth, IWebHostEnvironment env) : AppController(db)
 {
     private static readonly BookingStatus[] TakingASpot = [BookingStatus.Upcoming, BookingStatus.InProgress, BookingStatus.Completed];
 
@@ -47,12 +47,14 @@ public class CreatorAppController(AppDbContext db, AuthService auth) : AppContro
         var creator = new Creator
         {
             UserId = user.Id, Name = name, Handle = await UniqueHandleAsync(name),
-            Verified = false, Categories = "", AgeJson = "[]", LocationJson = "[]",
+            Verified = false, ReviewStatus = "Pending", Categories = "", AgeJson = "[]", LocationJson = "[]",
         };
+        user.VerificationCode = AuthService.NewCode();
+        user.VerificationCodeExpiresAt = DateTime.UtcNow.AddMinutes(30);
         Db.Users.Add(user);
         Db.Creators.Add(creator);
         await Db.SaveChangesAsync();
-        return Ok(new { token = auth.CreateToken(user), creator = await ProfileAsync(creator, user) });
+        return Ok(new { token = auth.CreateToken(user), creator = await ProfileAsync(creator, user), devCode = env.IsDevelopment() ? user.VerificationCode : null });
     }
 
     [AllowAnonymous, HttpPost("auth/login")]
@@ -96,7 +98,7 @@ public class CreatorAppController(AppDbContext db, AuthService auth) : AppContro
         return new
         {
             c.Id, c.Name, c.Handle, c.AvatarUrl, c.Bio, c.City, c.Verified, c.Followers, c.Reach30d, c.AvgViews, c.EngagementRate,
-            c.Instagram, c.TikTok, c.Categories, interests = categories, c.CollabsCompleted, c.CollabsCancelled, c.NoShows, c.Rating,
+            c.Instagram, c.TikTok, c.Categories, interests = categories, c.ReviewStatus, c.ReviewNote, emailVerified = u.EmailVerified, language = u.Language, c.CollabsCompleted, c.CollabsCancelled, c.NoShows, c.Rating,
             email = u.Email, phone = u.Phone, memberSince = u.CreatedAt, portfolio,
             completionRate = done + lost == 0 ? 100 : (int)Math.Round(done * 100.0 / (done + lost)),
             reviews = reviews.Select(b => new { venueName = b.Campaign.Business.Name, rating = b.Rating, quote = b.Feedback, campaignName = b.Campaign.Name, at = b.FeedbackAt ?? b.CompletedAt ?? b.AppliedAt }),
@@ -131,6 +133,7 @@ public class CreatorAppController(AppDbContext db, AuthService auth) : AppContro
         if (req.Categories != null) c.Categories = string.Join(",", req.Categories.Select(x => x.Trim()).Where(x => x.Length > 0));
         if (req.Phone != null) u.Phone = req.Phone;
         if (req.AvatarUrl != null) c.AvatarUrl = req.AvatarUrl;
+        if (!string.IsNullOrWhiteSpace(req.Language)) u.Language = req.Language;
         u.UpdatedAt = DateTime.UtcNow;
         await Db.SaveChangesAsync();
         return Ok(await ProfileAsync(c, u));
@@ -270,7 +273,8 @@ public class CreatorAppController(AppDbContext db, AuthService auth) : AppContro
     {
         var me = await CurrentCreatorAsync();
         if (me == null) return NotACreator();
-        var query = LiveCampaigns();
+        var blocked = await Db.BlockedVenues.Where(x => x.CreatorId == me.Id).Select(x => x.BusinessId).ToListAsync();
+        var query = LiveCampaigns().Where(c => !blocked.Contains(c.BusinessId));
         if (!string.IsNullOrWhiteSpace(q))
             query = query.Where(c => EF.Functions.ILike(c.Name, $"%{q}%") || EF.Functions.ILike(c.Business.Name, $"%{q}%") || (c.OfferSummary != null && EF.Functions.ILike(c.OfferSummary, $"%{q}%")));
         var typeSet = (types ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

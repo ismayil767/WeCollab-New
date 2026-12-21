@@ -8,6 +8,10 @@ import '../../theme/colors.dart';
 import '../../theme/spacing.dart';
 import '../../theme/typography.dart';
 import '../../util/format.dart';
+import 'package:flutter/services.dart';
+import '../settings/support_screen.dart';
+import '../venue/venue_profile_screen.dart';
+import '../../widgets/flow.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/common.dart';
 import '../../widgets/pills.dart';
@@ -131,32 +135,87 @@ class BookingDetailScreen extends StatelessWidget {
       };
 
   void _showMenu(BuildContext context, Booking booking) {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    final state = context.read<AppState>();
+    showAppSheet<void>(
+      context,
+      builder: (sheet) {
+        void go(VoidCallback fn) {
+          Navigator.of(sheet).pop();
+          fn();
+        }
+
+        return Column(
           children: [
-            ListTile(
-              leading: const Icon(Icons.storefront_outlined),
-              title: Text('View ${booking.campaign.venue.name}'),
-              onTap: () => Navigator.of(context).pop(),
+            MenuRow(
+              icon: Icons.campaign_outlined,
+              title: 'View campaign',
+              onTap: () => go(() => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CampaignDetailScreen(
+                        campaignId: booking.campaign.id,
+                      ),
+                    ),
+                  )),
             ),
-            ListTile(
-              leading: const Icon(Icons.help_outline_rounded),
-              title: const Text('Get help'),
-              onTap: () => Navigator.of(context).pop(),
+            MenuRow(
+              icon: Icons.storefront_outlined,
+              title: 'View ${booking.campaign.venue.name}',
+              onTap: () =>
+                  go(() => openVenue(context, booking.campaign.venue.id)),
             ),
-            ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: const Text('Report a problem'),
-              onTap: () => Navigator.of(context).pop(),
+            if (booking.status == BookingStatus.upcoming) ...[
+              MenuRow(
+                icon: Icons.event_outlined,
+                title: 'Add to calendar',
+                onTap: () => go(() => _copyDetails(context, booking, 'Visit')),
+              ),
+              MenuRow(
+                icon: Icons.directions_outlined,
+                title: 'Get directions',
+                onTap: () => go(() => _copyDetails(context, booking, 'Address')),
+              ),
+            ],
+            MenuRow(
+              icon: Icons.help_outline_rounded,
+              title: 'Contact support',
+              onTap: () => go(() => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SupportScreen(),
+                    ),
+                  )),
             ),
-            Gaps.h8,
+            MenuRow(
+              icon: Icons.flag_outlined,
+              title: 'Report a problem',
+              onTap: () => go(() => showReportSheet(
+                    context,
+                    title: 'What went wrong?',
+                    reasons: const [
+                      "Venue didn't honour the booking",
+                      "The offer wasn't as described",
+                      'Rude or unsafe behaviour',
+                      'Asked to deal outside WeCollab',
+                      'Other',
+                    ],
+                    onSend: (r, d) =>
+                        state.repo.reportBooking(booking.id, r, d),
+                  )),
+            ),
           ],
-        ),
-      ),
+        );
+      },
     );
+  }
+
+  /// Without a calendar or maps plugin, put the details on the clipboard so they
+  /// can be pasted into either.
+  void _copyDetails(BuildContext context, Booking booking, String what) {
+    final v = booking.campaign.venue;
+    final text = what == 'Address'
+        ? '${v.name}, ${v.address}, ${v.district}'
+        : '${booking.campaign.name} at ${v.name}, ${booking.visitAt == null ? '' : Fmt.slot(booking.visitAt!)}';
+    Clipboard.setData(ClipboardData(text: text));
+    showNote(context, '$what copied. Paste it into your calendar or maps app.');
   }
 }
 
@@ -590,7 +649,14 @@ class _Actions extends StatelessWidget {
           AppButton(
             label: 'Add to calendar',
             variant: AppButtonVariant.secondary,
-            onPressed: () {},
+            onPressed: () {
+              final v = booking.campaign.venue;
+              Clipboard.setData(ClipboardData(
+                text: '${booking.campaign.name} at ${v.name}, '
+                    '${booking.visitAt == null ? '' : Fmt.slot(booking.visitAt!)}',
+              ));
+              showNote(context, 'Copied. Paste it into your calendar.');
+            },
           ),
           Gaps.h12,
           AppButton(
@@ -623,34 +689,23 @@ class _Actions extends StatelessWidget {
 
   Future<void> _withdraw(BuildContext context) async {
     final state = context.read<AppState>();
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Withdraw this application?'),
-        content: const Text(
-          'The venue will be told you are no longer available. You can '
-          'apply again while spots are open.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep it'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Withdraw'),
-          ),
-        ],
-      ),
+    final visit = booking.status == BookingStatus.upcoming;
+    final reason = await showAppSheet<String>(
+      context,
+      builder: (c) => _CancelForm(visit: visit),
     );
-    if (confirmed != true) return;
-    await state.withdraw(booking.id, 'Withdrawn by creator');
-    navigator.pop();
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Application withdrawn')),
-    );
+    if (reason == null || !context.mounted) return;
+    try {
+      await state.withdraw(booking.id, reason);
+      if (!context.mounted) return;
+      Navigator.of(context).pop();
+      showNote(
+        context,
+        visit ? 'Visit cancelled' : 'Application withdrawn',
+      );
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+    }
   }
 
   Future<void> _rate(BuildContext context) async {
@@ -702,5 +757,88 @@ class _Actions extends StatelessWidget {
     if (result != null) {
       await state.rateVenue(booking.id, result, null);
     }
+  }
+}
+
+/// "Cancel your visit?" / "Withdraw application" reasons sheet.
+class _CancelForm extends StatefulWidget {
+  const _CancelForm({required this.visit});
+
+  final bool visit;
+
+  @override
+  State<_CancelForm> createState() => _CancelFormState();
+}
+
+class _CancelFormState extends State<_CancelForm> {
+  static const _reasons = [
+    "I can't make it on this date",
+    "I'm not feeling well",
+    'Something came up',
+    'Other',
+  ];
+  String? _reason;
+  final _notes = TextEditingController();
+
+  @override
+  void dispose() {
+    _notes.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visit = widget.visit;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          visit ? 'Cancel your visit?' : 'Withdraw your application?',
+          style: AppText.h2,
+        ),
+        Gaps.h8,
+        Text(
+          visit
+              ? 'Cancelling less than 24 hours before counts as a late '
+                  'cancellation and shows on your profile.'
+              : 'The venue will be told you are no longer available. You '
+                  'can apply again while spots are open.',
+          style: AppText.body,
+        ),
+        Gaps.h16,
+        for (final r in _reasons)
+          OptionTile(
+            label: r,
+            selected: r == _reason,
+            onTap: () => setState(() => _reason = r),
+          ),
+        Gaps.h8,
+        TextField(
+          controller: _notes,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            hintText: 'Notes (optional): anything they should know?',
+          ),
+        ),
+        Gaps.h16,
+        AppButton(
+          label: visit ? 'Cancel visit' : 'Withdraw application',
+          variant: AppButtonVariant.danger,
+          onPressed: _reason == null
+              ? null
+              : () => Navigator.of(context).pop(
+                    _notes.text.trim().isEmpty
+                        ? _reason
+                        : '$_reason: ${_notes.text.trim()}',
+                  ),
+        ),
+        Gaps.h8,
+        AppButton(
+          label: visit ? 'Keep my visit' : 'Keep it',
+          variant: AppButtonVariant.quiet,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
   }
 }

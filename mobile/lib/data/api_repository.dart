@@ -3,8 +3,11 @@ import '../models/campaign.dart';
 import '../models/content_item.dart';
 import '../models/creator.dart';
 import '../models/notification.dart';
+import '../models/venue.dart';
+import '../models/venue_profile.dart';
 import 'api_client.dart';
 import 'api_mappers.dart';
+import 'media.dart';
 import 'creator_repository.dart';
 
 /// HTTP implementation against the WeCollab API's creator surface
@@ -73,6 +76,7 @@ class ApiCreatorRepository implements CreatorRepository {
           'tikTok': c.tiktok,
           'categories': c.categories,
           'phone': c.phone,
+          'language': c.language,
         }) as Json,
       );
 
@@ -184,6 +188,118 @@ class ApiCreatorRepository implements CreatorRepository {
   @override
   Future<void> markNotificationRead(String id) async =>
       _readNotifications.add(id);
+
+  @override
+  Future<void> verifyEmail(String code) async {
+    await _api.post('/api/creator/auth/verify', {'code': code});
+  }
+
+  @override
+  Future<String?> resendCode() async {
+    final res = await _api.post('/api/creator/auth/resend') as Json;
+    return res['devCode'] as String?;
+  }
+
+  @override
+  Future<Creator> submitForReview() async =>
+      Creator.fromJson(await _api.post('/api/creator/me/submit') as Json);
+
+  @override
+  Future<String?> requestPasswordReset(String email) async {
+    final res = await _api.post('/api/auth/forgot', {'email': email.trim()});
+    final dev = res is Map ? res['devCode'] : null;
+    return dev is String ? dev : null;
+  }
+
+  @override
+  Future<void> verifyResetCode(String email, String code) async {
+    await _api.post('/api/auth/forgot/verify', {
+      'email': email.trim(),
+      'code': code,
+    });
+  }
+
+  @override
+  Future<void> resetPassword(String email, String code, String password) async {
+    await _api.post('/api/auth/reset', {
+      'email': email.trim(),
+      'code': code,
+      'password': password,
+    });
+  }
+
+  @override
+  Future<void> changePassword(String? current, String next) async {
+    await _api.post('/api/settings/password', {
+      'currentPassword': current,
+      'newPassword': next,
+    });
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    await _api.delete('/api/creator/me');
+    _api.token = null;
+  }
+
+  @override
+  Future<void> contactSupport(String topic, String message) async {
+    await _api.post('/api/creator/support', {
+      'topic': topic,
+      'message': message,
+    });
+  }
+
+  @override
+  Future<VenueProfile> venueProfile(String id) async => venueProfileFromJson(
+        await _api.get('/api/creator/venues/$id') as Json,
+      );
+
+  @override
+  Future<List<Venue>> blockedVenues() async {
+    final res = await _api.get('/api/creator/blocked-venues') as List;
+    return res
+        .whereType<Json>()
+        .map((j) => Venue(
+              id: '${j['id']}',
+              name: j['name'] as String? ?? '',
+              category: j['category'] as String? ?? '',
+              district: 'Baku',
+              address: '',
+              logo: resolveMedia(j['logoUrl'] as String?),
+            ))
+        .toList();
+  }
+
+  @override
+  Future<void> blockVenue(String id) async {
+    await _api.post('/api/creator/venues/$id/block');
+  }
+
+  @override
+  Future<void> unblockVenue(String id) async {
+    await _api.delete('/api/creator/venues/$id/block');
+  }
+
+  @override
+  Future<void> reportVenue(String id, String reason, String? details) async {
+    await _api.post('/api/creator/venues/$id/report', {
+      'reason': reason,
+      'details': details,
+    });
+  }
+
+  @override
+  Future<void> reportBooking(
+    String bookingId,
+    String reason,
+    String? details,
+  ) async {
+    await _api.post('/api/creator/bookings/$bookingId/report', {
+      'reason': reason,
+      'details': details,
+    });
+  }
 
   @override
   Future<List<String>> districts() async => const [

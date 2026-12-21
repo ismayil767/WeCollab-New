@@ -6,6 +6,8 @@ import '../models/content_item.dart';
 import '../models/creator.dart';
 import '../models/enums.dart';
 import '../models/notification.dart';
+import '../models/venue.dart';
+import '../models/venue_profile.dart';
 import 'creator_repository.dart';
 import 'mock_data.dart';
 
@@ -266,6 +268,96 @@ class MockCreatorRepository implements CreatorRepository {
       for (final n in _notifications) n.id == id ? n.markRead() : n,
     ];
   }
+
+  // ---- Sign-up, review and account --------------------------------------
+  @override
+  Future<void> verifyEmail(String code) async {
+    await Future<void>.delayed(latency);
+    if (code.length != 6) throw const AuthException('Enter all 6 digits.');
+  }
+
+  @override
+  Future<String?> resendCode() => _wait('123456');
+
+  @override
+  Future<Creator> submitForReview() => _wait(_creator);
+
+  @override
+  Future<String?> requestPasswordReset(String email) => _wait('123456');
+
+  @override
+  Future<void> verifyResetCode(String email, String code) async {
+    await Future<void>.delayed(latency);
+    if (code.length != 6) throw const AuthException('Enter all 6 digits.');
+  }
+
+  @override
+  Future<void> resetPassword(String email, String code, String password) =>
+      _wait(null);
+
+  @override
+  Future<void> changePassword(String? current, String next) async {
+    await Future<void>.delayed(latency);
+    if (next.length < 8) {
+      throw const AuthException('Use at least 8 characters.');
+    }
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    await Future<void>.delayed(latency);
+    _session = null;
+  }
+
+  @override
+  Future<void> contactSupport(String topic, String message) => _wait(null);
+
+  // ---- Venues -----------------------------------------------------------
+  final Set<String> _blocked = {};
+
+  Venue _venue(String id) => mockCampaigns
+      .map((c) => c.venue)
+      .firstWhere((v) => v.id == id, orElse: () => venueCupCup);
+
+  @override
+  Future<VenueProfile> venueProfile(String id) {
+    final venue = _venue(id);
+    return _wait(VenueProfile(
+      venue: venue,
+      blocked: _blocked.contains(id),
+      locations: [
+        VenueLocation(
+          id: '${venue.id}-1',
+          name: venue.name,
+          address: venue.address,
+          city: venue.district,
+        ),
+      ],
+      campaigns: mockCampaigns.where((c) => c.venue.id == id).toList(),
+    ));
+  }
+
+  @override
+  Future<List<Venue>> blockedVenues() =>
+      _wait(_blocked.map(_venue).toList());
+
+  @override
+  Future<void> blockVenue(String id) async => _blocked.add(id);
+
+  @override
+  Future<void> unblockVenue(String id) async => _blocked.remove(id);
+
+  @override
+  Future<void> reportVenue(String id, String reason, String? details) =>
+      _wait(null);
+
+  @override
+  Future<void> reportBooking(
+    String bookingId,
+    String reason,
+    String? details,
+  ) =>
+      _wait(null);
 
   @override
   Future<List<String>> districts() => _wait(kDistricts.toList());

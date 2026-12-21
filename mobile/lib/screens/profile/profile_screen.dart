@@ -10,8 +10,11 @@ import '../../theme/typography.dart';
 import '../../util/format.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/common.dart';
+import '../../widgets/flow.dart';
 import '../../widgets/pills.dart';
+import '../settings/settings_screen.dart';
 import 'edit_profile_screen.dart';
+import 'profile_pages.dart';
 
 /// Profile: white cards on the tinted page — identity, stats, accounts,
 /// interests, portfolio, reviews.
@@ -83,6 +86,31 @@ class ProfileScreen extends StatelessWidget {
                     Gaps.h16,
                     _ReviewsCard(creator: creator),
                   ],
+                  Gaps.h16,
+                  SectionCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      children: [
+                        MenuRow(
+                          icon: Icons.bookmark_border_rounded,
+                          title: 'Saved campaigns',
+                          onTap: () => _go(context, const SavedCampaignsScreen()),
+                        ),
+                        const Divider(height: 1),
+                        MenuRow(
+                          icon: Icons.person_add_alt_outlined,
+                          title: 'Invite a friend',
+                          onTap: () => _go(context, const InviteScreen()),
+                        ),
+                        const Divider(height: 1),
+                        MenuRow(
+                          icon: Icons.settings_outlined,
+                          title: 'Settings',
+                          onTap: () => _go(context, const SettingsScreen()),
+                        ),
+                      ],
+                    ),
+                  ),
                   Gaps.h24,
                   if (creator.memberSince != null)
                     Center(
@@ -112,6 +140,9 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 }
+
+void _go(BuildContext context, Widget page) => Navigator.of(context)
+    .push(MaterialPageRoute<void>(builder: (_) => page));
 
 class _IdentityCard extends StatelessWidget {
   const _IdentityCard({required this.creator});
@@ -224,7 +255,12 @@ class _AccountsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CardHeading('Accounts', actionLabel: 'Manage', onAction: () {}),
+          CardHeading('Accounts', actionLabel: 'Manage',
+            onAction: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ConnectedAccountsScreen(),
+              ),
+            )),
           Gaps.h8,
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) const Divider(height: 1),
@@ -297,7 +333,7 @@ class _InterestsCard extends StatelessWidget {
             actionLabel: 'Edit',
             onAction: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => const EditProfileScreen(),
+                builder: (_) => const InterestsScreen(),
               ),
             ),
           ),
@@ -326,7 +362,15 @@ class _PortfolioCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CardHeading('Portfolio', actionLabel: 'Add', onAction: () {}),
+          CardHeading(
+            'Portfolio',
+            actionLabel: 'Manage',
+            onAction: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const PortfolioScreen(),
+              ),
+            ),
+          ),
           Gaps.h16,
           LayoutBuilder(
             builder: (context, box) {

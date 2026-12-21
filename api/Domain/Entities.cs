@@ -109,6 +109,10 @@ public class Creator
     public Guid Id { get; set; } = Guid.NewGuid();
     /// <summary>The login behind this profile, set for creators who use the mobile app.</summary>
     public Guid? UserId { get; set; }
+    /// <summary>Pending, Approved or Refused. Creators from before review existed count as approved.</summary>
+    public string ReviewStatus { get; set; } = "Approved";
+    /// <summary>Why a profile was refused, shown to the creator.</summary>
+    public string? ReviewNote { get; set; }
     public string Name { get; set; } = "";
     public string Handle { get; set; } = "";
     public string? AvatarUrl { get; set; }
@@ -224,6 +228,14 @@ public class BlockedCreator
     public Guid CreatorId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+/// <summary>A venue a creator chose not to see campaigns from.</summary>
+public class BlockedVenue
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CreatorId { get; set; }
+    public Guid BusinessId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
 public class ContentItem
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -292,6 +304,8 @@ public class SupportTicket
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid BusinessId { get; set; }
+    /// <summary>Set when the ticket came from the creator app (BusinessId is then empty).</summary>
+    public Guid? CreatorId { get; set; }
     public string Topic { get; set; } = "";
     public string Message { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

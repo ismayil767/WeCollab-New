@@ -73,6 +73,9 @@ class ApiClient {
         body: body == null ? null : jsonEncode(body),
       ));
 
+  Future<dynamic> delete(String path) =>
+      _send(() => _client.delete(_uri(path), headers: _headers));
+
   /// Runs a request and turns "the server isn't there" into a message a person
   /// can act on, rather than a raw socket error.
   Future<dynamic> _send(Future<http.Response> Function() request) async {

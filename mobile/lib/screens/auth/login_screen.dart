@@ -8,6 +8,7 @@ import '../../theme/typography.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
+import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
 import 'social_row.dart';
 
@@ -95,7 +96,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       Expanded(child: Text('Password', style: AppText.h5)),
                       LinkButton(
                         label: 'Forgot password?',
-                        onPressed: () {},
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ForgotPasswordScreen(
+                              initialEmail: _email.text.trim(),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),

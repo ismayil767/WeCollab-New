@@ -17,9 +17,49 @@ class AppState extends ChangeNotifier {
 
   final CreatorRepository _repo;
 
+  /// For one-off calls that don't change shared state (reports, support, venue
+  /// pages), so each of those doesn't need its own AppState method.
+  CreatorRepository get repo => _repo;
+
   Creator? _creator;
   Creator? get creator => _creator;
   bool get signedIn => _creator != null;
+
+  // ---- Onboarding and review --------------------------------------------
+  bool _onboarding = false;
+
+  /// True from sign-up until the creator finishes the about-you steps.
+  bool get inOnboarding => _onboarding;
+  void finishOnboarding() {
+    _onboarding = false;
+    notifyListeners();
+  }
+
+  bool _approvedNotice = false;
+
+  /// Set when a pending or refused profile turns out to have been approved.
+  bool get approvedNotice => _approvedNotice;
+  void dismissApproved() {
+    _approvedNotice = false;
+    notifyListeners();
+  }
+
+  /// Re-reads the profile, e.g. to see whether the review has finished.
+  Future<void> reloadCreator() async {
+    final before = _creator;
+    final next = await _repo.restoreSession();
+    if (next == null) return;
+    if (before != null && before.reviewStatus != 'Approved' && next.reviewStatus == 'Approved') {
+      _approvedNotice = true;
+    }
+    _creator = next;
+    notifyListeners();
+  }
+
+  void applyCreator(Creator next) {
+    _creator = next;
+    notifyListeners();
+  }
 
   Loading _status = Loading.idle;
   Loading get status => _status;
@@ -134,6 +174,7 @@ class AppState extends ChangeNotifier {
         email: email,
         password: password,
       );
+      _onboarding = true;
       await _loadAll();
       _set(Loading.ready);
       return true;
@@ -158,7 +199,30 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refresh() => _loadAll(notify: true);
+  Future<void> refresh() async {
+    await _loadAll(notify: true);
+    await reloadCreator();
+  }
+
+  Future<void> deleteAccount() async {
+    await _repo.deleteAccount();
+    _creator = null;
+    _campaigns = const [];
+    _bookings = const [];
+    _content = const [];
+    _notifications = const [];
+    _set(Loading.idle);
+  }
+
+  Future<void> blockVenue(String id) async {
+    await _repo.blockVenue(id);
+    await reloadCampaigns();
+  }
+
+  Future<void> unblockVenue(String id) async {
+    await _repo.unblockVenue(id);
+    await reloadCampaigns();
+  }
 
   Future<void> _loadAll({bool notify = false}) async {
     final results = await Future.wait([

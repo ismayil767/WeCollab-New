@@ -7,6 +7,7 @@ import '../../theme/colors.dart';
 import '../../theme/spacing.dart';
 import '../../theme/typography.dart';
 import '../../util/format.dart';
+import '../venue/venue_profile_screen.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/common.dart';
 import '../../widgets/pills.dart';
@@ -286,7 +287,9 @@ class _Body extends StatelessWidget {
 
         Text('The venue', style: AppText.h2),
         Gaps.h12,
-        Row(
+        InkWell(
+          onTap: () => openVenue(context, v.id),
+          child: Row(
           children: [
             Avatar(name: v.name, image: v.logo, size: 44),
             Gaps.w12,
@@ -308,6 +311,7 @@ class _Body extends StatelessWidget {
               color: AppColors.faint,
             ),
           ],
+        ),
         ),
         Gaps.h16,
         Container(

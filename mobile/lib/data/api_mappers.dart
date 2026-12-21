@@ -4,6 +4,7 @@ import '../models/content_item.dart';
 import '../models/enums.dart';
 import '../models/notification.dart';
 import '../models/venue.dart';
+import '../models/venue_profile.dart';
 import 'media.dart';
 
 /// JSON from `/api/creator/*` into the app's models.
@@ -155,5 +156,45 @@ AppNotification notificationFromJson(Json j, {required bool read}) {
     bookingId: j['bookingId'] == null ? null : '${j['bookingId']}',
     campaignId: j['campaignId'] == null ? null : '${j['campaignId']}',
     read: read,
+  );
+}
+
+VenueProfile venueProfileFromJson(Json j) {
+  final locations = _list(j['locations']);
+  final first = locations.isEmpty ? null : locations.first;
+  return VenueProfile(
+    venue: Venue(
+      id: '${j['id']}',
+      name: j['name'] as String? ?? '',
+      category: j['category'] as String? ?? '',
+      district: first?['city'] as String? ?? 'Baku',
+      address: first?['address'] as String? ?? '',
+      logo: resolveMedia(j['logoUrl'] as String?),
+      about: j['about'] as String?,
+      rating: (j['rating'] as num?)?.toDouble() ?? 0,
+      collabs: _int(j['collabs']),
+    ),
+    website: j['website'] as String?,
+    instagram: j['instagram'] as String?,
+    cover: resolveMedia(j['coverUrl'] as String?),
+    locations: locations
+        .map((l) => VenueLocation(
+              id: '${l['id']}',
+              name: l['name'] as String? ?? '',
+              address: l['address'] as String? ?? '',
+              city: l['city'] as String? ?? 'Baku',
+            ))
+        .toList(),
+    campaigns: _list(j['campaigns']).map(campaignFromJson).toList(),
+    reviews: _list(j['reviews'])
+        .map((r) => VenueReview(
+              creator: r['creator'] as String? ?? '',
+              rating: _int(r['rating']),
+              quote: r['quote'] as String? ?? '',
+              campaign: r['campaign'] as String? ?? '',
+              at: _date(r['at']),
+            ))
+        .toList(),
+    blocked: j['blocked'] as bool? ?? false,
   );
 }

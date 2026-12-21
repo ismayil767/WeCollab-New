@@ -29,6 +29,10 @@ class Creator {
     this.reviews = const [],
     this.completionRate = 0,
     this.memberSince,
+    this.reviewStatus = 'Approved',
+    this.reviewNote,
+    this.emailVerified = true,
+    this.language = 'en',
   });
 
   final String id;
@@ -64,6 +68,15 @@ class Creator {
   final int completionRate;
   final DateTime? memberSince;
 
+  /// Pending, Approved or Refused — the outcome of the profile review.
+  final String reviewStatus;
+  final String? reviewNote;
+  final bool emailVerified;
+  final String language;
+
+  bool get isPending => reviewStatus == 'Pending';
+  bool get isRefused => reviewStatus == 'Refused';
+
   String get firstName => name.split(' ').first;
 
   Creator copyWith({
@@ -79,6 +92,9 @@ class Creator {
     String? phone,
     List<String>? interests,
     List<String>? portfolio,
+    String? language,
+    String? reviewStatus,
+    String? reviewNote,
   }) {
     return Creator(
       id: id,
@@ -107,6 +123,10 @@ class Creator {
       reviews: reviews,
       completionRate: completionRate,
       memberSince: memberSince,
+      reviewStatus: reviewStatus ?? this.reviewStatus,
+      reviewNote: reviewNote ?? this.reviewNote,
+      emailVerified: emailVerified,
+      language: language ?? this.language,
     );
   }
 
@@ -155,5 +175,9 @@ class Creator {
             .toList(),
         completionRate: (j['completionRate'] as num?)?.toInt() ?? 0,
         memberSince: DateTime.tryParse('${j['memberSince']}')?.toLocal(),
+        reviewStatus: j['reviewStatus'] as String? ?? 'Approved',
+        reviewNote: j['reviewNote'] as String?,
+        emailVerified: j['emailVerified'] as bool? ?? true,
+        language: j['language'] as String? ?? 'en',
       );
 }
