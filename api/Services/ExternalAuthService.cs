@@ -24,6 +24,8 @@ public class ProviderOptions
     public string? KeyId { get; set; }
     /// <summary>Apple only: contents of the .p8 private key.</summary>
     public string? PrivateKey { get; set; }
+    /// <summary>Instagram only: Facebook Login for Business configuration id. When set, sign-in uses Meta's Unified login with the main Meta app id and secret.</summary>
+    public string? ConfigId { get; set; }
 }
 
 public class ExternalAuthOptions
@@ -53,7 +55,7 @@ public static class Providers
 }
 
 public class ExternalAuthService(
-    IOptions<ExternalAuthOptions> opts, IDataProtectionProvider dp, IHttpClientFactory http, AppDbContext db, AuthService auth, IEmailSender email)
+    IOptions<ExternalAuthOptions> opts, IDataProtectionProvider dp, IHttpClientFactory http, AppDbContext db, AuthService auth, IEmailSender email, ILogger<ExternalAuthService> log)
 {
     private readonly ExternalAuthOptions _o = opts.Value;
     private readonly ITimeLimitedDataProtector _state = dp.CreateProtector("oauth-state").ToTimeLimitedDataProtector();
@@ -120,6 +122,7 @@ public class ExternalAuthService(
         {
             Providers.Google => $"https://accounts.google.com/o/oauth2/v2/auth?client_id={Uri.EscapeDataString(c.ClientId!)}&redirect_uri={redirect}&response_type=code&scope={Uri.EscapeDataString("openid email profile")}&state={s}&nonce={nonce}&prompt=select_account",
             Providers.Apple => $"https://appleid.apple.com/auth/authorize?client_id={Uri.EscapeDataString(c.ClientId!)}&redirect_uri={redirect}&response_type=code&response_mode=form_post&scope={Uri.EscapeDataString("name email")}&state={s}&nonce={nonce}",
+            Providers.Instagram when UsesUnifiedLogin(c) => $"https://www.facebook.com/dialog/oauth?client_id={Uri.EscapeDataString(c.ClientId!)}&config_id={Uri.EscapeDataString(c.ConfigId!)}&redirect_uri={redirect}&response_type=code&state={s}",
             Providers.Instagram => $"https://www.instagram.com/oauth/authorize?client_id={Uri.EscapeDataString(c.ClientId!)}&redirect_uri={redirect}&response_type=code&scope=instagram_business_basic&state={s}",
             _ => throw new ExternalAuthException("Unknown sign-in provider"),
         };
@@ -171,6 +174,8 @@ public class ExternalAuthService(
                 var verified = Claim(jwt, "email_verified") is "true" or "True";
                 return new ExternalIdentity(provider, jwt.Subject, Claim(jwt, "email"), verified, first, last, null, null);
             }
+            case Providers.Instagram when UsesUnifiedLogin(c):
+                return await ExchangeUnifiedAsync(client, c, code, ct);
             case Providers.Instagram:
             {
                 var res = await client.PostAsync("https://api.instagram.com/oauth/access_token", new FormUrlEncodedContent(new Dictionary<string, string>
@@ -183,7 +188,7 @@ public class ExternalAuthService(
                 using var doc = JsonDocument.Parse(body);
                 var root = doc.RootElement.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.Array ? d[0] : doc.RootElement;
                 var token = root.GetProperty("access_token").GetString()!;
-                var me = await client.GetFromJsonAsync<InstagramMe>($"https://graph.instagram.com/v21.0/me?fields=user_id,username,name,profile_picture_url&access_token={Uri.EscapeDataString(token)}", ct)
+                var me = await client.GetFromJsonAsync<InstagramMe>($"https://graph.instagram.com/v26.0/me?fields=user_id,username,name,profile_picture_url&access_token={Uri.EscapeDataString(token)}", ct)
                          ?? throw new ExternalAuthException("Couldn't read your Instagram profile");
                 var key = me.UserId ?? me.Id ?? throw new ExternalAuthException("Couldn't read your Instagram profile");
                 var (fn, ln) = SplitName(me.Name);
@@ -191,6 +196,49 @@ public class ExternalAuthService(
             }
         }
         throw new ExternalAuthException("Unknown sign-in provider");
+    }
+
+    private static bool UsesUnifiedLogin(ProviderOptions c) => !string.IsNullOrWhiteSpace(c.ConfigId);
+
+    /// <summary>Meta Unified login: the token belongs to a system user, so the Instagram account is looked up from its assigned accounts.</summary>
+    private async Task<ExternalIdentity> ExchangeUnifiedAsync(HttpClient client, ProviderOptions c, string code, CancellationToken ct)
+    {
+        using var tokenDoc = await ReadGraph(client, "/oauth/access_token" +
+            $"?client_id={Uri.EscapeDataString(c.ClientId!)}&client_secret={Uri.EscapeDataString(c.ClientSecret!)}" +
+            $"&redirect_uri={Uri.EscapeDataString(RedirectUri(Providers.Instagram))}&code={Uri.EscapeDataString(code)}", null, ct);
+        var token = tokenDoc.RootElement.TryGetProperty("access_token", out var t) ? t.GetString() : null;
+        if (string.IsNullOrEmpty(token)) throw new ExternalAuthException("Instagram rejected the sign-in. Please try again.");
+
+        using var accounts = await ReadGraph(client, "/me/assigned_instagram_accounts?fields=id,username", token, ct);
+        var list = accounts.RootElement.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.Array ? d.EnumerateArray().ToList() : [];
+        if (list.Count == 0) throw new ExternalAuthException("No Instagram professional account was shared. Choose a Business or Creator account and try again.");
+        // Signing in as whichever account happens to come first could open the wrong profile.
+        if (list.Count > 1) throw new ExternalAuthException("Choose only one Instagram account to sign in with");
+        var id = list[0].GetProperty("id").GetString()!;
+        var username = list[0].TryGetProperty("username", out var u) ? u.GetString() : null;
+
+        // Name and photo only prefill the profile, so sign-in continues without them.
+        string? name = null, avatar = null;
+        try
+        {
+            using var profile = await ReadGraph(client, $"/{Uri.EscapeDataString(id)}?fields=name,profile_picture_url", token, ct);
+            name = profile.RootElement.TryGetProperty("name", out var n) ? n.GetString() : null;
+            avatar = profile.RootElement.TryGetProperty("profile_picture_url", out var p) ? p.GetString() : null;
+        }
+        catch (ExternalAuthException) { }
+        var (first, last) = SplitName(name);
+        return new ExternalIdentity(Providers.Instagram, id, null, false, first, last, username, avatar);
+    }
+
+    private async Task<JsonDocument> ReadGraph(HttpClient client, string path, string? token, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, MetaGraph.BaseUrl + path);
+        if (token != null) req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        using var res = await client.SendAsync(req, ct);
+        var body = await res.Content.ReadAsStringAsync(ct);
+        if (res.IsSuccessStatusCode) return JsonDocument.Parse(body);
+        log.LogWarning("Meta request to {Path} failed with {Status}: {Error}", path.Split('?')[0], (int)res.StatusCode, MetaGraph.ErrorSummary(body));
+        throw new ExternalAuthException("Instagram rejected the sign-in. Please try again.");
     }
 
     private record TokenResponse(string IdToken);

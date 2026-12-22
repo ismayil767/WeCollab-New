@@ -85,6 +85,8 @@ builder.Services.Configure<ExternalAuthOptions>(o =>
     if (builder.Configuration["Auth:DevStub"] == null) o.DevStub = builder.Environment.IsDevelopment();
 });
 builder.Services.AddScoped<ExternalAuthService>();
+builder.Services.Configure<InstagramInsightsOptions>(builder.Configuration.GetSection("InstagramInsights"));
+builder.Services.AddScoped<InstagramInsightsService>();
 builder.Services.AddHttpClient();
 builder.Services.AddDataProtection();
 

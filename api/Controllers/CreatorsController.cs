@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WeCollab.Api.Data;
 using WeCollab.Api.Domain;
+using WeCollab.Api.Services;
 
 namespace WeCollab.Api.Controllers;
 
@@ -42,6 +43,25 @@ public class CreatorsController(AppDbContext db) : AppController(db)
             otherCollabs = history.Where(y => y.Campaign.BusinessId != b.Id).Select(H),
             blocked = await Db.BlockedCreators.AnyAsync(x => x.BusinessId == b.Id && x.CreatorId == id),
         });
+    }
+
+    /// <summary>Updates followers, engagement rate and average views from the creator's public Instagram account.</summary>
+    [HttpPost("{id:guid}/instagram/refresh")]
+    public async Task<IActionResult> RefreshInstagram(Guid id, [FromServices] InstagramInsightsService insights, CancellationToken ct)
+    {
+        var c = await Db.Creators.FindAsync([id], ct);
+        if (c == null) return NotFound();
+        if (string.IsNullOrWhiteSpace(c.Instagram)) return BadRequest(new { message = "This creator has no Instagram username" });
+        try
+        {
+            var stats = await insights.GetAsync(c.Instagram, ct);
+            c.Followers = stats.Followers;
+            if (stats.EngagementRate is { } rate) c.EngagementRate = rate;
+            if (stats.AvgViews is { } views) c.AvgViews = views;
+            await Db.SaveChangesAsync(ct);
+            return Ok(new { creator = BookingsController.CreatorDto(c), stats });
+        }
+        catch (InstagramInsightsException e) { return BadRequest(new { message = e.Message }); }
     }
 
     /// <summary>Campaigns the creator can be invited to, with remaining spots.</summary>

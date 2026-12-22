@@ -59,9 +59,15 @@ Configure credentials under `Auth` (env vars like `Auth__Google__ClientId`):
 |---|---|---|
 | Google | `Auth:Google:ClientId`, `ClientSecret` | `{PublicBaseUrl}/api/auth/oauth/google/callback` |
 | Apple | `Auth:Apple:ClientId` (Services ID), `TeamId`, `KeyId`, `PrivateKey` (.p8 contents) | `{PublicBaseUrl}/api/auth/oauth/apple/callback` (HTTPS required) |
-| Instagram | `Auth:Instagram:ClientId`, `ClientSecret` (Instagram API with Instagram Login) | `{PublicBaseUrl}/api/auth/oauth/instagram/callback` |
+| Instagram | `Auth:Instagram:ClientId`, `ClientSecret`, `ConfigId` (see below) | `{PublicBaseUrl}/api/auth/oauth/instagram/callback` |
 
 Set `Auth:PublicBaseUrl` to the public site origin. In Development, providers without credentials use a built-in consent screen (`/auth/dev`) so the flows can be tested locally; disable with `Auth:DevStub=false`.
+
+Instagram supports both Meta setups. With `ConfigId` (a Facebook Login for Business configuration id) it uses **Unified login**, and `ClientId`/`ClientSecret` are the main Meta app ID and secret from App settings → Basic. Without `ConfigId` it uses Instagram Login with the separate Instagram App ID and secret.
+
+## Creator stats from Instagram
+
+`POST /api/creators/{id}/instagram/refresh` reads the creator's public Business or Creator account through Meta's Business Discovery API and updates followers, average views and engagement rate (average likes + comments of up to 25 recent posts ÷ followers). Set `InstagramInsights:AccountId` (WeCollab's own Instagram professional account id) and `InstagramInsights:AccessToken` (with `instagram_basic`, `instagram_manage_insights` and `pages_read_engagement`).
 
 ## Landing page reels
 
