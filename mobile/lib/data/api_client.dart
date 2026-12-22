@@ -81,7 +81,7 @@ class ApiClient {
   Future<dynamic> _send(Future<http.Response> Function() request) async {
     final http.Response res;
     try {
-      res = await request().timeout(const Duration(seconds: 20));
+      res = await request().timeout(const Duration(seconds: 70));
     } on Exception {
       throw ApiException(
         0,
