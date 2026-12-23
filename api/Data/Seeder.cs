@@ -17,7 +17,7 @@ public static class Seeder
     {
         if (!await db.BlogPosts.AnyAsync()) await SeedBlogAsync(db);
         await EnsureMediaAsync(db);
-        if (await db.Users.AnyAsync(u => u.Email == DemoEmail)) return;
+        if (await db.Users.AnyAsync(u => u.Email == DemoEmail)) { await EnsureCreatorDemoAsync(db, auth); return; }
 
         var now = DateTime.UtcNow;
         var rnd = new Random(42);
@@ -237,6 +237,46 @@ public static class Seeder
 
         await db.SaveChangesAsync();
         await EnsureMediaAsync(db);
+        await EnsureCreatorDemoAsync(db, auth);
+    }
+
+    public const string CreatorDemoEmail = "aysel@mail.com";
+    public const string CreatorDemoPassword = "wecollab";
+
+    /// <summary>
+    /// A login for the creator mobile app, attached to an existing seeded creator so the demo has real bookings and
+    /// content. Idempotent, so databases seeded before the mobile app existed get it too.
+    /// </summary>
+    private static async Task EnsureCreatorDemoAsync(AppDbContext db, AuthService auth)
+    {
+        if (await db.Users.AnyAsync(u => u.Email == CreatorDemoEmail)) return;
+        var creator = await db.Creators.FirstOrDefaultAsync(c => c.Handle == "aysel_chick" && c.UserId == null);
+        if (creator == null) return;
+
+        var user = new User { Email = CreatorDemoEmail, FirstName = "Aysel", LastName = "Guliyeva", Role = UserRole.Creator, EmailVerified = true };
+        user.PasswordHash = auth.Hash(user, CreatorDemoPassword);
+        db.Users.Add(user);
+        creator.UserId = user.Id;
+
+        // One venue-proposed visit for the creator to answer, so the Inbox has something to act on.
+        var campaign = await db.Campaigns.FirstOrDefaultAsync(c => c.Name == "Cocktail of choice" && c.Status == CampaignStatus.Active);
+        if (campaign != null && !await db.Bookings.AnyAsync(b => b.CampaignId == campaign.Id && b.CreatorId == creator.Id))
+        {
+            var now = DateTime.UtcNow;
+            var slots = new[] { now.Date.AddDays(4).AddHours(15), now.Date.AddDays(5).AddHours(18) };
+            var b = new Booking
+            {
+                CampaignId = campaign.Id, CreatorId = creator.Id, Status = BookingStatus.Upcoming, Guests = 1,
+                AppliedAt = now.AddDays(-2), ExpiresAt = now.AddDays(4), AcceptedAt = now.AddDays(-1), VisitAt = slots[0],
+                SuggestedSlotsJson = J(new[] { now.Date.AddDays(3).AddHours(11) }), ProposedSlotsJson = J(slots),
+                ProposalNote = "That evening is fully booked. Could one of these work instead?",
+                Message = "Hi! I'd love to try the cocktails and film a couple of Stories.",
+            };
+            b.Events.Add(new BookingEvent { BookingId = b.Id, Kind = "applied", Title = "Applied for Cocktail of choice", Subtitle = $"By @{creator.Handle}", At = b.AppliedAt });
+            b.Events.Add(new BookingEvent { BookingId = b.Id, Kind = "proposed", Title = "New dates proposed", Subtitle = string.Join(" or ", slots.Select(s => s.ToString("ddd d MMM, HH:mm"))), At = b.AcceptedAt!.Value });
+            db.Bookings.Add(b);
+        }
+        await db.SaveChangesAsync();
     }
 
     /// <summary>Landing reels and playable media for content items; idempotent so existing databases get them too.</summary>
