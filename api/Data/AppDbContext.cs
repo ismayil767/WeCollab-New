@@ -20,6 +20,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<BlogPost> BlogPosts => Set<BlogPost>();
     public DbSet<BookingEvent> BookingEvents => Set<BookingEvent>();
     public DbSet<BlockedCreator> BlockedCreators => Set<BlockedCreator>();
+    public DbSet<BlockedVenue> BlockedVenues => Set<BlockedVenue>();
     public DbSet<UserLogin> UserLogins => Set<UserLogin>();
     public DbSet<LandingReel> LandingReels => Set<LandingReel>();
 
@@ -38,6 +39,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Campaign>().HasMany(c => c.Bookings).WithOne(x => x.Campaign).HasForeignKey(x => x.CampaignId);
         b.Entity<Booking>().HasMany(x => x.Content).WithOne(c => c.Booking).HasForeignKey(c => c.BookingId);
         b.Entity<Creator>().HasIndex(c => c.Handle).IsUnique();
+        b.Entity<Creator>().HasIndex(c => c.UserId).IsUnique();
         b.Entity<BlogPost>().HasIndex(p => p.Slug).IsUnique();
         b.Entity<Campaign>().Property(c => c.ConfigJson).HasColumnType("jsonb");
         b.Entity<Creator>().Property(c => c.AgeJson).HasColumnType("jsonb");
@@ -48,6 +50,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Booking>().Property(c => c.ProposedSlotsJson).HasColumnType("jsonb");
         b.Entity<Booking>().HasMany(x => x.Events).WithOne().HasForeignKey(e => e.BookingId);
         b.Entity<BlockedCreator>().HasIndex(x => new { x.BusinessId, x.CreatorId }).IsUnique();
+        b.Entity<BlockedVenue>().HasIndex(x => new { x.CreatorId, x.BusinessId }).IsUnique();
         b.Entity<Location>().Property(c => c.OpeningHoursJson).HasColumnType("jsonb");
 
         foreach (var e in new[] { typeof(Campaign), typeof(Booking), typeof(ContentItem), typeof(User), typeof(Subscription) })

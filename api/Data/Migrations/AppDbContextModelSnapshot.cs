@@ -45,6 +45,29 @@ namespace WeCollab.Api.Data.Migrations
                     b.ToTable("BlockedCreators");
                 });
 
+            modelBuilder.Entity("WeCollab.Api.Domain.BlockedVenue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatorId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatorId", "BusinessId")
+                        .IsUnique();
+
+                    b.ToTable("BlockedVenues");
+                });
+
             modelBuilder.Entity("WeCollab.Api.Domain.BlogPost", b =>
                 {
                     b.Property<Guid>("Id")
@@ -143,6 +166,9 @@ namespace WeCollab.Api.Data.Migrations
 
                     b.Property<Guid>("CreatorId")
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("CreatorRating")
+                        .HasColumnType("integer");
 
                     b.Property<string>("DeclineNote")
                         .HasColumnType("text");
@@ -503,8 +529,18 @@ namespace WeCollab.Api.Data.Migrations
                     b.Property<int>("Reach30d")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ReviewNote")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ReviewStatus")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("TikTok")
                         .HasColumnType("text");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
 
                     b.Property<bool>("Verified")
                         .HasColumnType("boolean");
@@ -512,6 +548,9 @@ namespace WeCollab.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Handle")
+                        .IsUnique();
+
+                    b.HasIndex("UserId")
                         .IsUnique();
 
                     b.ToTable("Creators");
@@ -778,6 +817,9 @@ namespace WeCollab.Api.Data.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Message")
                         .IsRequired()
