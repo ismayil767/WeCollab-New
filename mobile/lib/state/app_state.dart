@@ -184,6 +184,39 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Null when signed in or cancelled; otherwise the details of a new account
+  /// that still needs an email address. Throws with a readable message.
+  Future<InstagramNeedsEmail?> signInWithInstagram() async {
+    switch (await _repo.signInWithInstagram()) {
+      case null:
+        return null;
+      case final InstagramNeedsEmail next:
+        return next;
+      case InstagramSignedIn(:final creator):
+        await _enter(creator);
+        return null;
+    }
+  }
+
+  Future<void> completeInstagram(String pending, String email) async {
+    final creator =
+        await _repo.completeInstagram(pending: pending, email: email);
+    _onboarding = true;
+    await _enter(creator);
+  }
+
+  Future<void> _enter(Creator creator) async {
+    _creator = creator;
+    try {
+      await _loadAll();
+    } catch (_) {
+      _creator = null;
+      _onboarding = false;
+      rethrow;
+    }
+    _set(Loading.ready);
+  }
+
   Future<void> signOut() async {
     await _repo.signOut();
     _creator = null;

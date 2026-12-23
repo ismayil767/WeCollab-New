@@ -67,6 +67,21 @@ class MockCreatorRepository implements CreatorRepository {
     return _session!;
   }
 
+  /// Sample data has no Instagram behind it, so this acts like a new account.
+  @override
+  Future<InstagramResult?> signInWithInstagram() => _wait(
+        const InstagramNeedsEmail(pending: 'mock', username: 'new.creator'),
+      );
+
+  @override
+  Future<Creator> completeInstagram({
+    required String pending,
+    required String email,
+  }) async {
+    await signUp(name: 'New Creator', email: email, password: 'instagram');
+    return _creator = _session = _session!.copyWith(instagram: 'new.creator');
+  }
+
   @override
   Future<void> signOut() async {
     await Future<void>.delayed(latency);

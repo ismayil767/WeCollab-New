@@ -28,14 +28,15 @@ public partial class CreatorAppController
     }
 
     [HttpPost("auth/resend")]
-    public async Task<IActionResult> ResendCode()
+    public async Task<IActionResult> ResendCode([FromServices] Services.IEmailSender email)
     {
         var u = await Db.Users.FindAsync(UserId);
         if (u == null) return Unauthorized();
         u.VerificationCode = Services.AuthService.NewCode();
         u.VerificationCodeExpiresAt = DateTime.UtcNow.AddMinutes(30);
         await Db.SaveChangesAsync();
-        // No mail provider is wired for creators yet, so in development the code comes back in the response.
+        await email.SendAsync(u.Email, "Verify your email", $"Your WeCollab code is {u.VerificationCode}");
+        // In development the code also comes back in the response, so the flow works without a mail provider.
         return Ok(new { devCode = env.IsDevelopment() ? u.VerificationCode : null });
     }
 

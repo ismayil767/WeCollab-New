@@ -39,7 +39,12 @@ public class ExternalAuthOptions
 
 public record ExternalIdentity(string Provider, string Key, string? Email, bool EmailVerified, string? FirstName, string? LastName, string? Username, string? AvatarUrl);
 
-public record OAuthState(string Provider, string Mode, Guid? UserId, string ReturnTo, string Nonce);
+/// <param name="Mode">"login", "link", or "mobile" when the creator app started the flow.</param>
+/// <param name="Challenge">Mobile only: base64url SHA-256 of a secret that never leaves the app (as in PKCE).</param>
+public record OAuthState(string Provider, string Mode, Guid? UserId, string ReturnTo, string Nonce, string? Challenge = null);
+
+/// <summary>A verified identity on its way back to the creator app, usable only by the app that holds the matching secret.</summary>
+public record MobileTicket(ExternalIdentity Identity, string Challenge);
 
 public record PendingSignup(string Provider, string Key, string? Username, string? Name, string? AvatarUrl);
 
@@ -58,6 +63,7 @@ public class ExternalAuthService(
     private readonly ExternalAuthOptions _o = opts.Value;
     private readonly ITimeLimitedDataProtector _state = dp.CreateProtector("oauth-state").ToTimeLimitedDataProtector();
     private readonly ITimeLimitedDataProtector _pending = dp.CreateProtector("oauth-pending").ToTimeLimitedDataProtector();
+    private readonly ITimeLimitedDataProtector _mobile = dp.CreateProtector("oauth-mobile").ToTimeLimitedDataProtector();
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static readonly ConfigurationManager<OpenIdConnectConfiguration> GoogleOidc =
@@ -103,6 +109,37 @@ public class ExternalAuthService(
     {
         try { return JsonSerializer.Deserialize<PendingSignup>(_pending.Unprotect(token), Json)!; }
         catch { throw new ExternalAuthException("This sign-up link expired. Please start again."); }
+    }
+
+    // ---------- creator app ----------
+    /// <summary>Deep link the creator app listens on. Must match the intent filter in mobile/android and the app's callback scheme.</summary>
+    public const string MobileCallback = "wecollab://auth";
+
+    /// <summary>
+    /// Where the app opens its browser tab. Always the public origin, because that is where the provider sends the user back
+    /// and the nonce cookie has to be set on the same host; the app itself may be talking to the API directly.
+    /// </summary>
+    public string MobileStartUrl(string provider, string challenge)
+    {
+        if (!IsAvailable(provider)) throw new ExternalAuthException($"{Providers.Display(provider)} sign-in is not configured");
+        if (!IsChallenge(challenge)) throw new ExternalAuthException("Invalid sign-in request");
+        return $"{BaseUrl}/api/auth/oauth/{provider}/start?client=mobile&challenge={challenge}";
+    }
+
+    public static bool IsChallenge(string? c) => c is { Length: 43 } && c.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_');
+
+    // Another app can register the same URL scheme, so the link carries a sealed ticket instead of a session token.
+    public string MobileTicketUrl(ExternalIdentity identity, string challenge) =>
+        $"{MobileCallback}?ticket={Uri.EscapeDataString(_mobile.Protect(JsonSerializer.Serialize(new MobileTicket(identity, challenge), Json), TimeSpan.FromMinutes(5)))}";
+
+    public ExternalIdentity RedeemMobileTicket(string? ticket, string? verifier)
+    {
+        MobileTicket t;
+        try { t = JsonSerializer.Deserialize<MobileTicket>(_mobile.Unprotect(ticket ?? ""), Json)!; }
+        catch { throw new ExternalAuthException("Your sign-in session expired. Please try again."); }
+        var hash = Microsoft.IdentityModel.Tokens.Base64UrlEncoder.Encode(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(verifier ?? "")));
+        if (hash != t.Challenge) throw new ExternalAuthException("Your sign-in session expired. Please try again.");
+        return t.Identity;
     }
 
     public static string SafeReturnTo(string? returnTo) =>
@@ -305,7 +342,8 @@ public class ExternalAuthService(
         return new NeedsEmail(ProtectPending(new PendingSignup(id.Provider, id.Key, id.Username, name2, id.AvatarUrl)), id.Username);
     }
 
-    public async Task<(User User, string? DevCode)> CompletePendingAsync(string pendingToken, string emailAddress, CancellationToken ct)
+    /// <summary>Checks that a pending sign-up can become a new account with this email address.</summary>
+    public async Task<(PendingSignup Pending, string Email)> ValidatePendingAsync(string pendingToken, string emailAddress, CancellationToken ct, string? emailTakenHint = null)
     {
         var p = UnprotectPending(pendingToken);
         var mail = emailAddress.Trim().ToLowerInvariant();
@@ -313,7 +351,13 @@ public class ExternalAuthService(
         if (await db.UserLogins.AnyAsync(l => l.Provider == p.Provider && l.ProviderKey == p.Key, ct))
             throw new ExternalAuthException($"This {Providers.Display(p.Provider)} account is already registered. Log in instead.");
         if (await db.Users.AnyAsync(u => u.Email == mail, ct))
-            throw new ExternalAuthException($"An account with {mail} already exists. Log in and connect {Providers.Display(p.Provider)} in Settings.");
+            throw new ExternalAuthException($"An account with {mail} already exists. {emailTakenHint ?? $"Log in and connect {Providers.Display(p.Provider)} in Settings."}");
+        return (p, mail);
+    }
+
+    public async Task<(User User, string? DevCode)> CompletePendingAsync(string pendingToken, string emailAddress, CancellationToken ct)
+    {
+        var (p, mail) = await ValidatePendingAsync(pendingToken, emailAddress, ct);
         var (first, last) = SplitName(p.Name);
         var user = await CreateUserAsync(mail, false, new ExternalIdentity(p.Provider, p.Key, mail, false, first, last, p.Username, p.AvatarUrl), ct);
         user.VerificationCode = AuthService.NewCode();
