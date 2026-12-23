@@ -21,7 +21,7 @@ public class OAuthController(AppDbContext db, ExternalAuthService ext, IWebHostE
         id = p, name = Providers.Display(p), enabled = ext.IsAvailable(p), dev = ext.UsesDevStub(p),
     }));
 
-    private string Begin(string provider, string mode, Guid? userId, string? returnTo)
+    private string Begin(string provider, string mode, Guid? userId, string? returnTo, string? challenge = null)
     {
         if (!Providers.All.Contains(provider)) throw new ExternalAuthException("Unknown sign-in provider");
         var nonce = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
@@ -32,13 +32,23 @@ public class OAuthController(AppDbContext db, ExternalAuthService ext, IWebHostE
             HttpOnly = true, Secure = Request.IsHttps, SameSite = Request.IsHttps ? SameSiteMode.None : SameSiteMode.Lax,
             MaxAge = TimeSpan.FromMinutes(15), Path = "/api/auth/oauth",
         });
-        var state = ext.ProtectState(new OAuthState(provider, mode, userId, ExternalAuthService.SafeReturnTo(returnTo), nonce));
+        var state = ext.ProtectState(new OAuthState(provider, mode, userId, ExternalAuthService.SafeReturnTo(returnTo), nonce, challenge));
         return ext.AuthorizeUrl(provider, state, nonce);
     }
 
     [AllowAnonymous, HttpGet("{provider}/start")]
-    public IActionResult Start(string provider, [FromQuery] string? returnTo)
+    public IActionResult Start(string provider, [FromQuery] string? returnTo, [FromQuery] string? client, [FromQuery] string? challenge)
     {
+        if (client == "mobile")
+        {
+            try
+            {
+                // The creator app only offers Instagram for now.
+                if (provider != Providers.Instagram || !ExternalAuthService.IsChallenge(challenge)) throw new ExternalAuthException("Invalid sign-in request");
+                return Redirect(Begin(provider, "mobile", null, null, challenge));
+            }
+            catch (ExternalAuthException e) { return Redirect(ErrorUrl(e.Message, mobile: true)); }
+        }
         try { return Redirect(Begin(provider, "login", null, returnTo)); }
         catch (ExternalAuthException e) { return Redirect(ErrorUrl(e.Message)); }
     }
@@ -57,21 +67,26 @@ public class OAuthController(AppDbContext db, ExternalAuthService ext, IWebHostE
     {
         var form = Request.HasFormContentType ? await Request.ReadFormAsync(ct) : null;
         string? Get(string k) => form?[k].FirstOrDefault() ?? Request.Query[k].FirstOrDefault();
+        var mobile = false;
         try
         {
-            if (Get("error") is { } err) throw new ExternalAuthException(err is "access_denied" or "user_cancelled_authorize" ? "Sign-in was cancelled" : "The provider returned an error");
-            var state = ext.UnprotectState(Get("state"));
-            if (state.Provider != provider || Request.Cookies[NonceCookie] != state.Nonce)
+            var err = Get("error");
+            OAuthState? state = null;
+            // Read the state first: it says whether a failure goes back to the website or to the app.
+            try { state = ext.UnprotectState(Get("state")); mobile = state.Mode == "mobile"; }
+            catch (ExternalAuthException) when (err != null) { }
+            if (err != null) throw new ExternalAuthException(err is "access_denied" or "user_cancelled_authorize" ? "Sign-in was cancelled" : "The provider returned an error");
+            if (state!.Provider != provider || Request.Cookies[NonceCookie] != state.Nonce)
                 throw new ExternalAuthException("Your sign-in session expired. Please try again.");
             var code = Get("code") ?? throw new ExternalAuthException("Sign-in was cancelled");
             var identity = await ext.ExchangeAsync(provider, code, state.Nonce, Get("user"), ct);
             return Redirect(await FinishAsync(state, identity, ct));
         }
-        catch (ExternalAuthException e) { return Redirect(ErrorUrl(e.Message)); }
+        catch (ExternalAuthException e) { return Redirect(ErrorUrl(e.Message, mobile)); }
         catch (Exception e)
         {
             log.LogError(e, "OAuth callback failed for {Provider}", provider);
-            return Redirect(ErrorUrl("Something went wrong while signing in. Please try again."));
+            return Redirect(ErrorUrl("Something went wrong while signing in. Please try again.", mobile));
         }
         finally { Response.Cookies.Delete(NonceCookie, new CookieOptions { Path = "/api/auth/oauth" }); }
     }
@@ -101,6 +116,7 @@ public class OAuthController(AppDbContext db, ExternalAuthService ext, IWebHostE
 
     private async Task<string> FinishAsync(OAuthState state, ExternalIdentity identity, CancellationToken ct)
     {
+        if (state.Mode == "mobile") return ext.MobileTicketUrl(identity, state.Challenge!);
         var outcome = await ext.CompleteAsync(state, identity, ct);
         var b = ext.BaseUrl;
         return outcome switch
@@ -112,7 +128,9 @@ public class OAuthController(AppDbContext db, ExternalAuthService ext, IWebHostE
         };
     }
 
-    private string ErrorUrl(string message) => $"{ext.BaseUrl}/auth/callback#error={Uri.EscapeDataString(message)}";
+    private string ErrorUrl(string message, bool mobile = false) => mobile
+        ? $"{ExternalAuthService.MobileCallback}?error={Uri.EscapeDataString(message)}"
+        : $"{ext.BaseUrl}/auth/callback#error={Uri.EscapeDataString(message)}";
 
     /// <summary>Finishes an Instagram sign-up by collecting the email address Instagram doesn't provide.</summary>
     [AllowAnonymous, HttpPost("complete")]

@@ -6,6 +6,25 @@ import '../models/notification.dart';
 import '../models/venue_profile.dart';
 import '../models/venue.dart';
 
+/// What came back from Instagram: a session, or a new account that still
+/// needs an email address.
+sealed class InstagramResult {
+  const InstagramResult();
+}
+
+class InstagramSignedIn extends InstagramResult {
+  const InstagramSignedIn(this.creator);
+  final Creator creator;
+}
+
+class InstagramNeedsEmail extends InstagramResult {
+  const InstagramNeedsEmail({required this.pending, this.username});
+
+  /// Opaque and short-lived; handed back to the API with the email address.
+  final String pending;
+  final String? username;
+}
+
 /// Everything the creator app needs from a backend.
 ///
 /// Two implementations live beside this file: [MockCreatorRepository], which
@@ -17,6 +36,17 @@ abstract interface class CreatorRepository {
     required String name,
     required String email,
     required String password,
+  });
+
+  /// Opens Instagram's login in the browser. Returns null when the person
+  /// closes it without signing in.
+  Future<InstagramResult?> signInWithInstagram();
+
+  /// Creates the account once the person has given the email address that
+  /// Instagram doesn't share.
+  Future<Creator> completeInstagram({
+    required String pending,
+    required String email,
   });
   Future<void> signOut();
   Future<Creator?> restoreSession();

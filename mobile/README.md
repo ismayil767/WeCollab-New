@@ -87,6 +87,7 @@ creator-only:
 | Method | Route |
 |---|---|
 | POST | `auth/login`, `auth/register` |
+| GET / POST | `auth/instagram/url`, `auth/instagram`, `auth/instagram/complete` |
 | POST | `auth/verify`, `auth/resend` (email code) |
 | GET / PUT / DELETE | `me` |
 | POST | `me/submit` (send the profile for review) |
@@ -102,6 +103,28 @@ Forgot password uses the shared `/api/auth/forgot`, `/forgot/verify` and
 `/reset` routes, and Settings > Set password uses `/api/settings/password`.
 In Development the API returns the 6-digit codes in the response, because no
 mail provider is configured, and the app shows them on screen.
+
+## Instagram login
+
+The Instagram tile on the log in and sign up screens opens the API's OAuth
+flow in a browser tab (Meta refuses web views):
+
+1. The app makes a random secret and asks `auth/instagram/url` for the page to
+   open, sending only the secret's SHA-256.
+2. Instagram returns to the API's usual callback,
+   `{PublicBaseUrl}/api/auth/oauth/instagram/callback`, so **Meta needs no
+   extra redirect URI for the app**.
+3. The API redirects to `wecollab://auth?ticket=…`, which Android hands back to
+   the app. The ticket lasts 5 minutes and works only with the secret.
+4. `auth/instagram` trades both for a session. A new account is asked for an
+   email first (`auth/instagram/complete`), then goes through onboarding.
+
+An account that was made with an email and password can't be connected to
+Instagram from the app yet.
+
+Without Instagram credentials the API's development stub stands in. Its page is
+served by the web app, so run that too (`npm run dev` in `web/`) and let the
+emulator reach it with `adb reverse tcp:5173 tcp:5173`.
 
 ## Known gaps
 

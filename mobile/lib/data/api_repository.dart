@@ -9,6 +9,7 @@ import 'api_client.dart';
 import 'api_mappers.dart';
 import 'media.dart';
 import 'creator_repository.dart';
+import 'instagram_auth.dart';
 
 /// HTTP implementation against the WeCollab API's creator surface
 /// (`api/Controllers/CreatorAppController.cs`).
@@ -17,9 +18,11 @@ import 'creator_repository.dart';
 /// so an application sent from here appears there, and a venue's reply shows up
 /// here.
 class ApiCreatorRepository implements CreatorRepository {
-  ApiCreatorRepository(this._api);
+  ApiCreatorRepository(this._api, {AuthBrowser openBrowser = openAuthBrowser})
+      : _openBrowser = openBrowser;
 
   final ApiClient _api;
+  final AuthBrowser _openBrowser;
 
   /// Inbox items are derived on the server from booking history, so which ones
   /// have been opened is remembered here, per run.
@@ -51,6 +54,42 @@ class ApiCreatorRepository implements CreatorRepository {
         'name': name.trim(),
         'email': email.trim(),
         'password': password,
+      }));
+
+  @override
+  Future<InstagramResult?> signInWithInstagram() async {
+    final verifier = newVerifier();
+    final start = await _api.get('/api/creator/auth/instagram/url', {
+      'challenge': challengeFor(verifier),
+    }) as Json;
+
+    final callback = await _openBrowser(Uri.parse(start['url'] as String));
+    if (callback == null) return null;
+    final error = callback.queryParameters['error'];
+    if (error != null) throw ApiException(0, error);
+
+    final res = await _api.post('/api/creator/auth/instagram', {
+      'ticket': callback.queryParameters['ticket'] ?? '',
+      'verifier': verifier,
+    }) as Json;
+    final pending = res['pending'] as String?;
+    if (pending != null) {
+      return InstagramNeedsEmail(
+        pending: pending,
+        username: res['username'] as String?,
+      );
+    }
+    return InstagramSignedIn(_session(res));
+  }
+
+  @override
+  Future<Creator> completeInstagram({
+    required String pending,
+    required String email,
+  }) async =>
+      _session(await _api.post('/api/creator/auth/instagram/complete', {
+        'pending': pending,
+        'email': email.trim(),
       }));
 
   @override

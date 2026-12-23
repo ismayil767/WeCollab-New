@@ -33,7 +33,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   String? _codeError;
 
   // Connect
-  final _instagram = TextEditingController();
+  late final TextEditingController _instagram;
   final _tiktok = TextEditingController();
 
   // About
@@ -51,6 +51,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     super.initState();
     final c = context.read<AppState>().creator;
     _name = TextEditingController(text: c?.name ?? '');
+    // Already known when the account was created with Instagram.
+    _instagram = TextEditingController(text: c?.instagram ?? '');
     _sendCode();
   }
 
