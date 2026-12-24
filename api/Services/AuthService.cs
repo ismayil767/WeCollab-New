@@ -39,7 +39,7 @@ public class AuthService(Microsoft.Extensions.Options.IOptions<JwtOptions> opts)
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    public static string NewCode() => Random.Shared.Next(0, 1_000_000).ToString("D6");
+    public static string NewCode() => System.Security.Cryptography.RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
 }
 
 public static class ClaimsExtensions

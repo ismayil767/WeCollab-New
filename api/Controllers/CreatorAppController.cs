@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using WeCollab.Api.Data;
 using WeCollab.Api.Domain;
@@ -25,13 +26,20 @@ public record CreatorRatingRequest(int Rating, string? Feedback);
 /// creator's side, so an application sent here shows up in the venue's dashboard and vice versa.
 /// </summary>
 [Route("api/creator")]
-public partial class CreatorAppController(AppDbContext db, AuthService auth, IWebHostEnvironment env) : AppController(db)
+public partial class CreatorAppController(AppDbContext db, AuthService auth, IWebHostEnvironment env, IEmailSender email, CodeAttempts attempts, ILogger<CreatorAppController> log) : AppController(db)
 {
+    /// <summary>Sends the verification code; a mail outage mustn't block sign up.</summary>
+    private async Task<bool> SendCodeAsync(User u)
+    {
+        try { await email.SendAsync(u.Email, "Verify your email", $"Your WeCollab code is {u.VerificationCode}"); return true; }
+        catch (Exception ex) { log.LogError(ex, "Could not email {To} the verification code", u.Email); return false; }
+    }
+
     private static readonly BookingStatus[] TakingASpot = [BookingStatus.Upcoming, BookingStatus.InProgress, BookingStatus.Completed];
 
     // ---------------------------------------------------------------- auth
 
-    [AllowAnonymous, HttpPost("auth/register")]
+    [AllowAnonymous, HttpPost("auth/register"), EnableRateLimiting("auth")]
     public async Task<IActionResult> Register(CreatorSignupRequest req)
     {
         var mail = (req.Email ?? "").Trim().ToLowerInvariant();
@@ -54,10 +62,11 @@ public partial class CreatorAppController(AppDbContext db, AuthService auth, IWe
         Db.Users.Add(user);
         Db.Creators.Add(creator);
         await Db.SaveChangesAsync();
+        await SendCodeAsync(user);
         return Ok(new { token = auth.CreateToken(user), creator = await ProfileAsync(creator, user), devCode = env.IsDevelopment() ? user.VerificationCode : null });
     }
 
-    [AllowAnonymous, HttpPost("auth/login")]
+    [AllowAnonymous, HttpPost("auth/login"), EnableRateLimiting("auth")]
     public async Task<IActionResult> Login(LoginRequest req)
     {
         var mail = (req.Email ?? "").Trim().ToLowerInvariant();

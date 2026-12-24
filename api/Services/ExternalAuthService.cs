@@ -338,6 +338,8 @@ public class ExternalAuthService(
             {
                 // Only auto-link when the provider vouches for the email; otherwise someone could claim another user's account.
                 if (!id.EmailVerified) throw new ExternalAuthException($"An account with {mail} already exists. Log in with your password and connect {name} in Settings.");
+                // An unverified account may have been registered by someone else with this address; don't hand it over.
+                if (!byEmail.EmailVerified) throw new ExternalAuthException($"An account with {mail} is waiting for email verification. Log in with your password and verify it, or reset the password, then connect {name} in Settings.");
                 db.UserLogins.Add(new UserLogin { UserId = byEmail.Id, Provider = id.Provider, ProviderKey = id.Key, Email = mail, Username = id.Username });
                 byEmail.EmailVerified = true;
                 if (string.IsNullOrEmpty(byEmail.AvatarUrl)) byEmail.AvatarUrl = id.AvatarUrl;

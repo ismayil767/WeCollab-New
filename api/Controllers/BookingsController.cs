@@ -152,6 +152,25 @@ public class BookingsController(AppDbContext db) : AppController(db)
 
     private IActionResult Invalid(string msg) => BadRequest(new { message = msg });
 
+    private static readonly TimeZoneInfo Baku = FindBaku();
+    private static TimeZoneInfo FindBaku()
+    {
+        try { return TimeZoneInfo.FindSystemTimeZoneById("Asia/Baku"); }
+        catch { return TimeZoneInfo.CreateCustomTimeZone("Asia/Baku", TimeSpan.FromHours(4), "Baku", "Baku"); }
+    }
+
+    /// <summary>Visit times are stored in UTC; timeline text is read by venues in Baku.</summary>
+    private static DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Baku);
+
+    /// <summary>True when the campaign already has as many booked creators as it asked for.</summary>
+    private async Task<bool> IsFullAsync(Booking x)
+    {
+        var needed = await Db.Campaigns.Where(c => c.Id == x.CampaignId).Select(c => c.CreatorsNeeded).FirstAsync();
+        var taken = await Db.Bookings.CountAsync(y => y.CampaignId == x.CampaignId && y.Id != x.Id &&
+            (y.Status == BookingStatus.Upcoming || y.Status == BookingStatus.InProgress || y.Status == BookingStatus.Completed));
+        return needed > 0 && taken >= needed;
+    }
+
     private async Task Block(Guid businessId, Guid creatorId)
     {
         if (!await Db.BlockedCreators.AnyAsync(bc => bc.BusinessId == businessId && bc.CreatorId == creatorId))
@@ -161,9 +180,12 @@ public class BookingsController(AppDbContext db) : AppController(db)
     [HttpPost("{id:guid}/accept")]
     public async Task<IActionResult> Accept(Guid id, AcceptRequest req)
     {
-        var (_, x) = await Load(id);
+        var (b, x) = await Load(id);
         if (x == null) return NotFound();
         if (x.Status != BookingStatus.Applied) return Invalid("Only pending applications can be accepted");
+        if (req.LocationId != null && !await Db.Locations.AnyAsync(l => l.Id == req.LocationId && l.BusinessId == b.Id))
+            return Invalid("Pick one of your locations");
+        if (await IsFullAsync(x)) return Invalid("This campaign is full");
         var visit = req.VisitAt ?? FromJson<List<DateTime>>(x.SuggestedSlotsJson)?.FirstOrDefault();
         if (visit == null || visit == default(DateTime)) return Invalid("Pick a visit date");
         x.VisitAt = DateTime.SpecifyKind(visit.Value, DateTimeKind.Utc);
@@ -172,7 +194,7 @@ public class BookingsController(AppDbContext db) : AppController(db)
         x.AcceptedAt = DateTime.UtcNow;
         x.AcceptNote = req.Note;
         x.NeedsConfirmation = false;
-        Event(x, "booked", "Visit booked", $"For {x.VisitAt:dddd d MMM, HH:mm}");
+        Event(x, "booked", "Visit booked", $"For {Local(x.VisitAt!.Value):dddd d MMM, HH:mm}");
         await Db.SaveChangesAsync();
         return Ok(new { x.Id, status = x.Status.ToString() });
     }
@@ -183,13 +205,14 @@ public class BookingsController(AppDbContext db) : AppController(db)
         var (_, x) = await Load(id);
         if (x == null) return NotFound();
         if (x.Status is not (BookingStatus.Applied or BookingStatus.Upcoming)) return Invalid("Dates can't be changed for this booking");
+        if (x.Status == BookingStatus.Applied && await IsFullAsync(x)) return Invalid("This campaign is full");
         if (req.Slots.Count is 0 or > 2) return Invalid("Select one or two dates");
         var slots = req.Slots.Select(s => DateTime.SpecifyKind(s, DateTimeKind.Utc)).OrderBy(s => s).ToList();
         x.ProposedSlotsJson = ToJson(slots);
         x.ProposalNote = req.Note;
         x.VisitAt = slots[0];
         if (x.Status == BookingStatus.Applied) { x.Status = BookingStatus.Upcoming; x.AcceptedAt = DateTime.UtcNow; }
-        Event(x, "proposed", "New dates proposed", string.Join(" or ", slots.Select(s => s.ToString("ddd d MMM, HH:mm"))));
+        Event(x, "proposed", "New dates proposed", string.Join(" or ", slots.Select(s => Local(s).ToString("ddd d MMM, HH:mm"))));
         await Db.SaveChangesAsync();
         return Ok(new { x.Id, status = x.Status.ToString() });
     }
@@ -217,7 +240,7 @@ public class BookingsController(AppDbContext db) : AppController(db)
         if (x == null) return NotFound();
         if (x.Status != BookingStatus.Upcoming) return Invalid("Only upcoming visits can be rescheduled");
         x.VisitAt = DateTime.SpecifyKind(req.VisitAt, DateTimeKind.Utc);
-        Event(x, "rescheduled", "Visit rescheduled", $"{x.VisitAt:ddd d MMM, HH:mm}");
+        Event(x, "rescheduled", "Visit rescheduled", $"{Local(x.VisitAt!.Value):ddd d MMM, HH:mm}");
         await Db.SaveChangesAsync();
         return Ok(new { x.Id, status = x.Status.ToString() });
     }

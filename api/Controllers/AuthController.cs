@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using WeCollab.Api.Data;
 using WeCollab.Api.Domain;
@@ -15,8 +16,10 @@ public record ResetVerifyRequest(string Email, string Code);
 public record ResetRequest(string Email, string Code, string Password);
 
 [Route("api/auth")]
-public class AuthController(AppDbContext db, AuthService auth, IEmailSender email, IWebHostEnvironment env, ILogger<AuthController> log) : AppController(db)
+public class AuthController(AppDbContext db, AuthService auth, IEmailSender email, IWebHostEnvironment env, ILogger<AuthController> log, CodeAttempts attempts) : AppController(db)
 {
+    private const string TooMany = "Too many wrong codes. Request a new code and try again.";
+
     /// <summary>Sends and reports whether it worked, so a mail outage can't block sign up or leak which emails exist.</summary>
     private async Task<bool> TrySendAsync(string to, string subject, string body)
     {
@@ -38,7 +41,7 @@ public class AuthController(AppDbContext db, AuthService auth, IEmailSender emai
 
     private object DevCode(string? code) => env.IsDevelopment() ? new { devCode = code } : new { };
 
-    [AllowAnonymous, HttpPost("register")]
+    [AllowAnonymous, HttpPost("register"), EnableRateLimiting("auth")]
     public async Task<IActionResult> Register(RegisterRequest req)
     {
         var mail = req.Email.Trim().ToLowerInvariant();
@@ -56,7 +59,7 @@ public class AuthController(AppDbContext db, AuthService auth, IEmailSender emai
         return Ok(new { session = await Session(user), emailSent = sent, dev = DevCode(user.VerificationCode) });
     }
 
-    [AllowAnonymous, HttpPost("login")]
+    [AllowAnonymous, HttpPost("login"), EnableRateLimiting("auth")]
     public async Task<IActionResult> Login(LoginRequest req)
     {
         var mail = req.Email.Trim().ToLowerInvariant();
@@ -78,33 +81,43 @@ public class AuthController(AppDbContext db, AuthService auth, IEmailSender emai
         return user == null ? Unauthorized() : Ok(await UserResultAsync(user));
     }
 
-    [HttpPost("verify")]
+    [HttpPost("verify"), EnableRateLimiting("auth")]
     public async Task<IActionResult> Verify(CodeRequest req)
     {
         var user = await Db.Users.FindAsync(UserId);
         if (user == null) return Unauthorized();
-        if (user.VerificationCode != req.Code || user.VerificationCodeExpiresAt < DateTime.UtcNow)
+        if (user.VerificationCode == null || user.VerificationCode != req.Code || user.VerificationCodeExpiresAt < DateTime.UtcNow)
+        {
+            if (user.VerificationCode != null && attempts.Fail("verify", user.Id.ToString()))
+            {
+                user.VerificationCode = null;
+                await Db.SaveChangesAsync();
+                return BadRequest(new { message = TooMany });
+            }
             return BadRequest(new { message = "That code is incorrect or expired" });
+        }
+        attempts.Reset("verify", user.Id.ToString());
         user.EmailVerified = true;
         user.VerificationCode = null;
         await Db.SaveChangesAsync();
         return Ok(await UserResultAsync(user));
     }
 
-    [HttpPost("resend")]
+    [HttpPost("resend"), EnableRateLimiting("auth")]
     public async Task<IActionResult> Resend()
     {
         var user = await Db.Users.FindAsync(UserId);
         if (user == null) return Unauthorized();
         user.VerificationCode = AuthService.NewCode();
         user.VerificationCodeExpiresAt = DateTime.UtcNow.AddMinutes(30);
+        attempts.Reset("verify", user.Id.ToString());
         await Db.SaveChangesAsync();
         if (!await TrySendAsync(user.Email, "Verify your email", $"Your WeCollab code is {user.VerificationCode}"))
             return StatusCode(502, new { message = "We couldn't send the email just now. Try again in a moment." });
         return Ok(DevCode(user.VerificationCode));
     }
 
-    [AllowAnonymous, HttpPost("forgot")]
+    [AllowAnonymous, HttpPost("forgot"), EnableRateLimiting("auth")]
     public async Task<IActionResult> Forgot(EmailRequest req)
     {
         var mail = req.Email.Trim().ToLowerInvariant();
@@ -112,31 +125,46 @@ public class AuthController(AppDbContext db, AuthService auth, IEmailSender emai
         if (user == null) return Ok(new { }); // don't leak which emails exist
         user.ResetCode = AuthService.NewCode();
         user.ResetCodeExpiresAt = DateTime.UtcNow.AddMinutes(30);
+        attempts.Reset("reset", user.Id.ToString());
         await Db.SaveChangesAsync();
         await TrySendAsync(mail, "Reset your password", $"Your WeCollab reset code is {user.ResetCode}");
         return Ok(DevCode(user.ResetCode));
     }
 
-    [AllowAnonymous, HttpPost("forgot/verify")]
+    [AllowAnonymous, HttpPost("forgot/verify"), EnableRateLimiting("auth")]
     public async Task<IActionResult> ForgotVerify(ResetVerifyRequest req)
     {
-        var user = await Db.Users.FirstOrDefaultAsync(u => u.Email == req.Email.Trim().ToLowerInvariant());
-        if (user == null || user.ResetCode != req.Code || user.ResetCodeExpiresAt < DateTime.UtcNow)
-            return BadRequest(new { message = "That code is incorrect or expired" });
-        return Ok(new { });
+        var (user, error) = await CheckResetCodeAsync(req.Email, req.Code);
+        return user == null ? error! : Ok(new { });
     }
 
-    [AllowAnonymous, HttpPost("reset")]
+    [AllowAnonymous, HttpPost("reset"), EnableRateLimiting("auth")]
     public async Task<IActionResult> Reset(ResetRequest req)
     {
-        var user = await Db.Users.FirstOrDefaultAsync(u => u.Email == req.Email.Trim().ToLowerInvariant());
-        if (user == null || user.ResetCode != req.Code || user.ResetCodeExpiresAt < DateTime.UtcNow)
-            return BadRequest(new { message = "That code is incorrect or expired" });
         if (req.Password.Length < 8) return BadRequest(new { message = "Password must be at least 8 characters" });
+        var (user, error) = await CheckResetCodeAsync(req.Email, req.Code);
+        if (user == null) return error!;
         user.PasswordHash = auth.Hash(user, req.Password);
         user.ResetCode = null;
+        attempts.Reset("reset", user.Id.ToString());
         user.EmailVerified = true;
         await Db.SaveChangesAsync();
         return Ok(await Session(user));
+    }
+
+    /// <summary>Checks a password reset code, discarding it after too many wrong guesses.</summary>
+    private async Task<(User? User, IActionResult? Error)> CheckResetCodeAsync(string email, string code)
+    {
+        var invalid = BadRequest(new { message = "That code is incorrect or expired" });
+        var user = await Db.Users.FirstOrDefaultAsync(u => u.Email == email.Trim().ToLowerInvariant());
+        if (user?.ResetCode == null || user.ResetCodeExpiresAt < DateTime.UtcNow) return (null, invalid);
+        if (user.ResetCode == code) return (user, null);
+        if (attempts.Fail("reset", user.Id.ToString()))
+        {
+            user.ResetCode = null;
+            await Db.SaveChangesAsync();
+            return (null, BadRequest(new { message = TooMany }));
+        }
+        return (null, invalid);
     }
 }
