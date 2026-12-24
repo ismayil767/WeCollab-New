@@ -6,6 +6,7 @@ import { fmt } from '@/lib/format'
 import { Avatar, Badge, Button, PageLoader, useToast } from '@/components/ui'
 import { Container, PostCard } from './sections'
 import NotFound from './NotFound'
+import { useT } from '@/lib/i18n'
 
 type Post = BlogPostSummary & { body: string }
 
@@ -39,6 +40,7 @@ function Facebook({ className }: { className?: string }) {
 export default function Article() {
   const { slug } = useParams()
   const toast = useToast()
+  const t = useT()
   const { data, isLoading, isError } = useQuery({
     queryKey: ['blog', slug],
     queryFn: async () => (await api.get<{ post: Post; related: BlogPostSummary[] }>(`/public/blog/${slug}`)).data,
@@ -52,7 +54,7 @@ export default function Article() {
   return (
     <>
       <Container className="pt-12 md:pt-[70px]">
-        <Link to="/blog" className="inline-flex items-center gap-2 text-sm text-ink hover:text-accent"><ChevronLeft className="size-4" />Go Back</Link>
+        <Link to="/blog" className="inline-flex items-center gap-2 text-sm text-ink hover:text-accent"><ChevronLeft className="size-4" />{t.blog.back}</Link>
         <Badge className="mt-10 block w-fit uppercase">{post.category}</Badge>
         <h1 className="mt-4 max-w-[760px] text-[36px] leading-[1.15] tracking-[-0.035em] text-ink md:text-[52px]">{post.title}</h1>
         <p className="mt-5 text-[15px] text-body">{post.excerpt}</p>
@@ -61,13 +63,13 @@ export default function Article() {
           <div className="flex flex-wrap gap-10 text-sm">
             <div className="flex items-center gap-3">
               <Avatar src={post.authorAvatarUrl} name={post.author} size={44} />
-              <div><div className="text-ink">Written by</div><div className="text-muted">{post.author}</div></div>
+              <div><div className="text-ink">{t.blog.writtenBy}</div><div className="text-muted">{post.author}</div></div>
             </div>
-            <div><div className="text-ink">Published on</div><div className="text-muted">{fmt.dateLong(post.publishedAt)}</div></div>
-            <div><div className="text-ink">Read time</div><div className="text-muted">{post.readMinutes} min</div></div>
+            <div><div className="text-ink">{t.blog.publishedOn}</div><div className="text-muted">{fmt.dateLong(post.publishedAt)}</div></div>
+            <div><div className="text-ink">{t.blog.readTime}</div><div className="text-muted">{post.readMinutes} {t.blog.min}</div></div>
           </div>
           <div className="flex items-center gap-4 text-ink">
-            <button aria-label="Copy link" onClick={() => { void navigator.clipboard.writeText(location.href); toast('Link copied') }}><Link2 className="size-4" /></button>
+            <button aria-label={t.blog.copyLink} onClick={() => { void navigator.clipboard.writeText(location.href); toast(t.blog.linkCopied) }}><Link2 className="size-4" /></button>
             <a aria-label="Share on LinkedIn" href={`https://www.linkedin.com/sharing/share-offsite/?url=${url}`} target="_blank" rel="noreferrer"><Linkedin className="size-4" /></a>
             <a aria-label="Share on X" href={`https://x.com/intent/tweet?url=${url}`} target="_blank" rel="noreferrer"><XIcon /></a>
             <a aria-label="Share on Facebook" href={`https://www.facebook.com/sharer/sharer.php?u=${url}`} target="_blank" rel="noreferrer"><Facebook className="size-4" /></a>
@@ -79,7 +81,7 @@ export default function Article() {
         <Markdown text={restBlocks.slice(0, mid).join('\n\n')} />
         <figure className="my-12">
           <img src="/img/misc/testimonial-1.jpg" alt="" className="aspect-[16/8] w-full rounded object-cover" />
-          <figcaption className="mt-3 border-l-2 border-accent pl-2 text-[13px] text-body">A creator visit at CupCup, Baku</figcaption>
+          <figcaption className="mt-3 border-l-2 border-accent pl-2 text-[13px] text-body">{t.blog.caption}</figcaption>
         </figure>
         <Markdown text={restBlocks.slice(mid).join('\n\n')} />
       </article>
@@ -87,8 +89,8 @@ export default function Article() {
         <section className="bg-soft py-20 md:py-[100px]">
           <Container>
             <div className="mb-10 flex items-center justify-between">
-              <h2 className="text-[32px] tracking-[-0.03em] text-ink md:text-[44px]">Keep reading</h2>
-              <Button to="/blog" variant="secondary">View all</Button>
+              <h2 className="text-[32px] tracking-[-0.03em] text-ink md:text-[44px]">{t.blog.keepReading}</h2>
+              <Button to="/blog" variant="secondary">{t.blog.viewAll}</Button>
             </div>
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">{related.map((p) => <PostCard key={p.slug} post={p} />)}</div>
           </Container>

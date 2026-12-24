@@ -6,6 +6,7 @@ import { api, type BlogPostSummary } from '@/lib/api'
 import { fmt } from '@/lib/format'
 import { Accordion, Avatar, Badge, Button, Segmented, cx } from '@/components/ui'
 import { BookDemoButton } from './Layout'
+import { useT } from '@/lib/i18n'
 
 /** Fades content up the first time it scrolls into view. */
 export function Reveal({ children, className, delay = 0, as: Tag = 'div' }: { children: ReactNode; className?: string; delay?: number; as?: 'div' | 'section' }) {
@@ -37,45 +38,46 @@ export function SectionTitle({ title, sub, className }: { title: ReactNode; sub?
 }
 
 export function CtaButtons({ secondary = 'how', className }: { secondary?: 'how' | 'demo' | 'none'; className?: string }) {
+  const t = useT()
   return (
     <div className={cx('flex flex-wrap items-center justify-center gap-3', className)}>
-      <Button to="/signup">Claim your spot</Button>
-      {secondary === 'how' && <Button to="/#how-it-works" variant="secondary">See how it works</Button>}
+      <Button to="/signup">{t.cta.claim}</Button>
+      {secondary === 'how' && <Button to="/#how-it-works" variant="secondary">{t.cta.how}</Button>}
       {secondary === 'demo' && <BookDemoButton variant="secondary" />}
     </div>
   )
 }
 
 export function PricingCards({ toggle = false }: { toggle?: boolean }) {
+  const t = useT()
+  const p = t.pricing
   const [period, setPeriod] = useState<'month' | 'year'>('month')
   const venuePrice = period === 'year' ? 80 : 100
   return (
     <div>
       {toggle && (
         <div className="mb-12 flex justify-center">
-          <Segmented value={period} onChange={setPeriod} options={[{ value: 'month', label: 'Monthly' }, { value: 'year', label: 'Yearly' }]} />
+          <Segmented value={period} onChange={setPeriod} options={[{ value: 'month', label: p.monthly }, { value: 'year', label: p.yearly }]} />
         </div>
       )}
       <div className="mx-auto grid max-w-[880px] gap-6 md:grid-cols-2">
         <PlanCard
           icon={<Sparkles className="size-5" strokeWidth={1.5} />}
-          badge={<Badge tone="warning">Free until launch</Badge>}
-          title="For venues"
-          desc="Restaurants, cafés, bars and hotels running creator campaigns in Baku."
-          price={toggle ? <><span className="text-[40px] tracking-[-0.03em]">₼{venuePrice}</span><span className="ml-2 text-[13px] text-muted">/month{period === 'year' && ', billed yearly'}</span></> : <span className="text-2xl">Founding-venue pricing</span>}
-          features={['Unlimited campaigns and applicants', 'Engagement stats on every applicant', 'Visit, collab and content tracking in one place', 'Support in Azerbaijani, Russian and English']}
-          cta={<Button to="/signup" block>Claim your spot</Button>}
+          badge={<Badge tone="warning">{p.venueBadge}</Badge>}
+          title={p.venueTitle}
+          desc={p.venueDesc}
+          price={toggle ? <><span className="text-[40px] tracking-[-0.03em]">₼{venuePrice}</span><span className="ml-2 text-[13px] text-muted">{p.perMonth}{period === 'year' && p.billedYearly}</span></> : <span className="text-2xl">{p.founding}</span>}
+          features={p.venueFeatures}
+          cta={<Button to="/signup" block>{t.cta.claim}</Button>}
         />
         <PlanCard
           icon={<Users className="size-5" strokeWidth={1.5} />}
-          badge={<Badge>Free forever</Badge>}
-          title="For creators"
-          desc="Anyone in Baku making content about the places they already go to"
-          price={toggle ? <><span className="text-[40px] tracking-[-0.03em]">₼0</span><span className="ml-2 text-[13px] text-muted">always</span></> : <span className="text-2xl">Free</span>}
-          features={toggle
-            ? ['Apply to unlimited campaigns', '5 pitches to businesses per month', 'Reviews and collab history on your profile']
-            : ['Apply to any open campaign', 'Keep everything the venue agreed to give you', 'Your details stay hidden until a venue accepts you']}
-          cta={<Button to="/download" variant="secondary" block>Join as a creator</Button>}
+          badge={<Badge>{p.creatorBadge}</Badge>}
+          title={p.creatorTitle}
+          desc={p.creatorDesc}
+          price={toggle ? <><span className="text-[40px] tracking-[-0.03em]">₼0</span><span className="ml-2 text-[13px] text-muted">{p.always}</span></> : <span className="text-2xl">{p.free}</span>}
+          features={toggle ? p.creatorFeaturesFull : p.creatorFeatures}
+          cta={<Button to="/download" variant="secondary" block>{p.joinCreator}</Button>}
         />
       </div>
     </div>
@@ -102,26 +104,28 @@ function PlanCard({ icon, badge, title, desc, price, features, cta }: { icon: Re
   )
 }
 
-export function Faq({ items, title = 'Frequently asked questions' }: { items: { q: string; a: string }[]; title?: string }) {
+export function Faq({ items, title }: { items: { q: string; a: string }[]; title?: string }) {
+  const t = useT()
   return (
     <div>
-      <SectionTitle title={title} />
+      <SectionTitle title={title ?? t.faq.title} />
       <div className="mx-auto mt-12 max-w-[640px]">
         <Accordion items={items} />
       </div>
       <div className="mt-20 text-center">
-        <h3 className="text-[28px] tracking-[-0.025em] text-ink">Still have questions?</h3>
-        <p className="mt-2 text-sm text-body">Our team will be happy to help</p>
-        <Button className="mt-6" onClick={() => { location.href = 'mailto:hello@wecollab.az' }}>Get in touch</Button>
+        <h3 className="text-[28px] tracking-[-0.025em] text-ink">{t.faq.stillTitle}</h3>
+        <p className="mt-2 text-sm text-body">{t.faq.stillSub}</p>
+        <Button className="mt-6" onClick={() => { location.href = 'mailto:hello@wecollab.az' }}>{t.faq.contact}</Button>
       </div>
     </div>
   )
 }
 
 export function BlogMeta({ post, light }: { post: BlogPostSummary; light?: boolean }) {
+  const t = useT()
   return (
     <div className={cx('flex items-center gap-3 text-[13px]', light ? 'text-white/70' : 'text-muted')}>
-      <Badge className="uppercase">{post.category === 'Guides' ? 'Guides' : 'Tech'}</Badge>
+      <Badge className="uppercase">{post.category === 'Guides' ? t.blog.guides : t.blog.tech}</Badge>
       <span className="text-ink">{post.author}</span>
       <span>{fmt.blog(post.publishedAt)}</span>
     </div>
@@ -163,6 +167,7 @@ export function PostCard({ post }: { post: BlogPostSummary }) {
 }
 
 export function PostRow({ post, compact }: { post: BlogPostSummary; compact?: boolean }) {
+  const t = useT()
   return (
     <Link to={`/blog/${post.slug}`} className={cx('group flex items-center gap-4 border-b border-line', compact ? 'py-4 first:pt-0' : 'py-6 first:border-t')}>
       <img src={post.coverUrl} alt="" className={cx('shrink-0 rounded-md object-cover', compact ? 'size-[75px]' : 'size-[105px] md:size-[140px]')} />
@@ -170,7 +175,7 @@ export function PostRow({ post, compact }: { post: BlogPostSummary; compact?: bo
         <h3 className={cx('leading-snug text-ink group-hover:text-accent', compact ? 'text-[15px]' : 'text-base md:text-lg')}>{post.title}</h3>
         <div className="mt-2 flex items-center gap-2 text-xs text-muted">
           <span>{fmt.blog(post.publishedAt)}</span>
-          <Badge className="uppercase">{post.category === 'Guides' ? 'Guides' : 'Tech'}</Badge>
+          <Badge className="uppercase">{post.category === 'Guides' ? t.blog.guides : t.blog.tech}</Badge>
         </div>
       </div>
     </Link>
@@ -182,14 +187,15 @@ export function useBlog() {
 }
 
 export function FromTheBlog() {
+  const t = useT()
   const { data } = useBlog()
   if (!data?.length) return null
   const [first, ...rest] = data
   return (
     <Container className="pb-20 md:pb-[110px]">
       <div className="mb-10 flex items-center justify-between">
-        <h2 className="text-[32px] tracking-[-0.03em] text-ink md:text-[44px]">From the blog</h2>
-        <Button to="/blog" variant="secondary">View all</Button>
+        <h2 className="text-[32px] tracking-[-0.03em] text-ink md:text-[44px]">{t.blog.fromTheBlog}</h2>
+        <Button to="/blog" variant="secondary">{t.blog.viewAll}</Button>
       </div>
       <div className="grid gap-8 lg:grid-cols-[1.65fr_1fr]">
         <FeaturedPost post={first} />
@@ -198,20 +204,3 @@ export function FromTheBlog() {
     </Container>
   )
 }
-
-export const HOME_FAQ = [
-  { q: 'How do I get started?', a: 'Create a free venue account, add your locations and publish your first campaign. Our team can walk you through it on a 15-minute call — most venues go live the same day.' },
-  { q: 'What is WeCollab', a: 'WeCollab is a marketplace that connects Baku restaurants, cafés, bars and hotels with verified local creators. You offer an experience, creators visit and post content you can reuse.' },
-  { q: 'What benefits does WeCollab offer to businesses?', a: 'A steady pipeline of authentic content without agencies or long contracts, real reach and engagement stats on every applicant, and one place to manage visits, deliverables and results.' },
-  { q: 'What kind of content do I get?', a: 'Instagram Reels, Stories and posts, and TikTok videos — you choose the deliverables per campaign. You can repost them on your own channels, website and ads.' },
-  { q: 'Are there any extra fees', a: 'No. One flat monthly plan, no commissions per collab and no hidden fees. Barter campaigns cost you only what you choose to offer.' },
-]
-
-export const PRICING_FAQ = [
-  { q: 'When do I start paying?', a: 'Founding venues are free until launch. We will notify you before any charge is applied, and you can cancel before then at no cost.' },
-  { q: 'Is it really free for creators?', a: 'Yes. Creators never pay to apply to campaigns or to use WeCollab.' },
-  { q: 'Can I cancel anytime?', a: 'Yes. Cancellation takes effect at the end of your current billing period and your live campaigns go offline then.' },
-  { q: 'Do I have to pay creators on top?', a: 'Only if you choose to. Barter campaigns trade your product or service for content; paid and hybrid campaigns add a fee you set.' },
-  { q: 'Is one subscription enough for all my locations?', a: 'Yes. One subscription covers every location of your business.' },
-  { q: 'How do I pay?', a: 'By card, billed monthly or yearly. Invoices with your VÖEN are available in Settings → Plans & billing.' },
-]
