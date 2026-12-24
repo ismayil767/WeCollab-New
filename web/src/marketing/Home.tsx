@@ -5,23 +5,25 @@ import {
 } from 'lucide-react'
 import { Avatar, Badge, VerifiedBadge, cx } from '@/components/ui'
 import { DemoModal, ReelArc, ReelPlayer, useReels } from './reels'
-import { Container, CtaButtons, Faq, FromTheBlog, HOME_FAQ, PricingCards, Reveal, SectionTitle, cardHover } from './sections'
+import { Container, CtaButtons, Faq, FromTheBlog, PricingCards, Reveal, SectionTitle, cardHover } from './sections'
+import { useT } from '@/lib/i18n'
 
 function HeroChips() {
+  const t = useT()
   return (
     <>
       <div className="anim-float pointer-events-none absolute left-[7%] top-[40%] z-40 hidden items-center gap-2.5 rounded-xl bg-white/95 py-2 pl-2 pr-4 shadow-[0_14px_34px_-14px_rgba(42,26,62,.35)] backdrop-blur md:flex">
         <img src="/img/hero/3.jpg" alt="" className="size-9 rounded-lg object-cover" />
         <div className="leading-tight">
-          <div className="text-[13px] text-ink">Brunch for two</div>
-          <div className="text-[11px] text-muted">In exchange → 2 stories</div>
+          <div className="text-[13px] text-ink">{t.home.chipBrunch}</div>
+          <div className="text-[11px] text-muted">{t.home.chipInExchange}</div>
         </div>
       </div>
       <div className="anim-float-slow pointer-events-none absolute right-[11%] top-[22%] z-40 hidden rounded-xl bg-white/95 px-3.5 py-3 shadow-[0_14px_34px_-14px_rgba(42,26,62,.35)] backdrop-blur md:block">
-        <div className="text-[11px] text-muted">New applicants</div>
+        <div className="text-[11px] text-muted">{t.home.chipApplicants}</div>
         <div className="mt-1.5 flex items-center gap-2">
           <div className="flex -space-x-2">{[1, 4, 5].map((i) => <Avatar key={i} src={`/img/creators/${i}.jpg`} size={26} className="ring-2 ring-white" />)}</div>
-          <span className="text-[13px] font-medium text-ink">+12 creators</span>
+          <span className="text-[13px] font-medium text-ink">{t.home.chipCreators}</span>
         </div>
       </div>
     </>
@@ -29,6 +31,7 @@ function HeroChips() {
 }
 
 function Hero({ onDemo }: { onDemo: () => void }) {
+  const t = useT()
   const { data: reels = [] } = useReels()
   const [playing, setPlaying] = useState<number | null>(null)
   return (
@@ -36,15 +39,15 @@ function Hero({ onDemo }: { onDemo: () => void }) {
       <Container>
         <div className="mx-auto max-w-[760px] text-center">
           <h1 className="anim-pop text-[40px] leading-[1.1] tracking-[-0.04em] text-ink md:text-[60px]">
-            Exchange your product<br className="hidden sm:block" /> or service for content.
+            {t.home.heroTitle1}<br className="hidden sm:block" /> {t.home.heroTitle2}
           </h1>
           <p className="mx-auto mt-6 max-w-[560px] text-[15px] leading-relaxed text-body md:text-base">
-            WeCollab connects you with local creators in Baku. Offer a meal, service, or stay, they create photos, videos, and reviews you can use anywhere.
+            {t.home.heroSub}
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <CtaButtons secondary="none" />
             <button onClick={onDemo} className="group inline-flex h-10 items-center gap-2 rounded-lg border border-line-2 bg-white px-4 text-sm font-medium text-ink transition hover:-translate-y-px hover:border-ink-3/40 hover:bg-soft">
-              <Play className="size-3.5 fill-ink transition-transform group-hover:scale-125" />Watch a 1-min demo
+              <Play className="size-3.5 fill-ink transition-transform group-hover:scale-125" />{t.home.watchDemo}
             </button>
           </div>
         </div>
@@ -55,8 +58,8 @@ function Hero({ onDemo }: { onDemo: () => void }) {
       </div>
       <Container className="pb-16 md:pb-[80px]">
         <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-[13px] text-body">
-          {['No commissions', 'Instagram and TikTok verified creators', 'Free for founding venues until launch'].map((t) => (
-            <li key={t} className="flex items-center gap-2"><Check className="size-4 text-accent" />{t}</li>
+          {t.home.trust.map((x) => (
+            <li key={x} className="flex items-center gap-2"><Check className="size-4 text-accent" />{x}</li>
           ))}
         </ul>
       </Container>
@@ -75,25 +78,18 @@ function TradeRow({ icon, children }: { icon: ReactNode; children: ReactNode }) 
 }
 
 function FairTrade() {
-  const offer: [ReactNode, string][] = [
-    [<UtensilsCrossed className="size-[18px]" strokeWidth={1.5} />, 'Brunch for two'],
-    [<Gift className="size-[18px]" strokeWidth={1.5} />, 'A tasting box'],
-    [<BedDouble className="size-[18px]" strokeWidth={1.5} />, "A night's stay"],
-    [<CircleDollarSign className="size-[18px]" strokeWidth={1.5} />, 'Or a fee, if you want'],
-  ]
-  const get: [ReactNode, string][] = [
-    [<PlaySquare className="size-[18px]" strokeWidth={1.5} />, 'Instagram Reels and TikToks'],
-    [<AtSign className="size-[18px]" strokeWidth={1.5} />, 'Stories with your tag'],
-    [<ImageIcon className="size-[18px]" strokeWidth={1.5} />, 'Photos for your own channels'],
-    [<Star className="size-[18px]" strokeWidth={1.5} />, 'Google reviews'],
-  ]
+  const t = useT()
+  const offerIcons = [UtensilsCrossed, Gift, BedDouble, CircleDollarSign]
+  const getIcons = [PlaySquare, AtSign, ImageIcon, Star]
+  const offer: [ReactNode, string][] = t.home.offer.map((x, i) => { const I = offerIcons[i]; return [<I className="size-[18px]" strokeWidth={1.5} />, x] })
+  const get: [ReactNode, string][] = t.home.get.map((x, i) => { const I = getIcons[i]; return [<I className="size-[18px]" strokeWidth={1.5} />, x] })
   return (
     <Container className="pb-20 md:pb-[100px]">
       <Reveal className="mx-auto max-w-[1160px] rounded-2xl bg-soft px-6 py-10 md:px-16 md:py-16">
         <div className="grid items-center gap-10 md:grid-cols-[1fr_auto_1fr] md:gap-12">
           <div>
-            <div className="mb-4 text-xs font-semibold tracking-[0.06em] text-primary-ink">YOU OFFER</div>
-            <ul className="space-y-3">{offer.map(([i, t]) => <TradeRow key={t} icon={i}>{t}</TradeRow>)}</ul>
+            <div className="mb-4 text-xs font-semibold tracking-[0.06em] text-primary-ink">{t.home.youOffer}</div>
+            <ul className="space-y-3">{offer.map(([i, x]) => <TradeRow key={x} icon={i}>{x}</TradeRow>)}</ul>
           </div>
           <div className="mx-auto max-w-[260px] text-center">
             <div className="relative mx-auto size-[112px]">
@@ -101,12 +97,12 @@ function FairTrade() {
               <span className="absolute inset-0 rounded-full bg-primary/25" />
               <span className="absolute inset-[16px] flex items-center justify-center rounded-full bg-primary text-ink shadow-[0_10px_24px_-10px_rgba(239,171,44,.9)]"><ArrowRightLeft className="size-7" /></span>
             </div>
-            <h3 className="mt-7 text-[30px] tracking-[-0.02em] text-ink">A fair trade</h3>
-            <p className="mt-3 text-sm leading-relaxed text-body">You set what you give and what you want back. Creators decide if it's for them.</p>
+            <h3 className="mt-7 text-[30px] tracking-[-0.02em] text-ink">{t.home.fairTitle}</h3>
+            <p className="mt-3 text-sm leading-relaxed text-body">{t.home.fairBody}</p>
           </div>
           <div>
-            <div className="mb-4 text-xs font-semibold tracking-[0.06em] text-accent">YOU GET</div>
-            <ul className="space-y-3">{get.map(([i, t]) => <TradeRow key={t} icon={i}>{t}</TradeRow>)}</ul>
+            <div className="mb-4 text-xs font-semibold tracking-[0.06em] text-accent">{t.home.youGet}</div>
+            <ul className="space-y-3">{get.map(([i, x]) => <TradeRow key={x} icon={i}>{x}</TradeRow>)}</ul>
           </div>
         </div>
       </Reveal>
@@ -115,6 +111,7 @@ function FairTrade() {
 }
 
 function CreatorStack() {
+  const t = useT()
   const rows = [
     { n: 'Aynishan Guliyeva', f: '1.5M', img: 3, faded: true },
     { n: 'Aysel Chick', f: '24K', img: 2 },
@@ -129,7 +126,7 @@ function CreatorStack() {
           <Avatar src={`/img/creators/${r.img}.jpg`} size={r.big ? 36 : 30} />
           <div>
             <div className={cx('flex items-center gap-1.5 text-ink', r.big ? 'text-[15px]' : 'text-[13px]')}>{r.n}<VerifiedBadge className="size-3.5" /></div>
-            <div className="text-[11px] text-muted">{r.f} Followers</div>
+            <div className="text-[11px] text-muted">{r.f} {t.home.followers}</div>
           </div>
         </div>
       ))}
@@ -138,6 +135,7 @@ function CreatorStack() {
 }
 
 function ExchangeIllustration() {
+  const t = useT()
   return (
     <div className="relative h-[240px]">
       <svg className="absolute inset-0 size-full" viewBox="0 0 300 240" fill="none" aria-hidden>
@@ -148,25 +146,26 @@ function ExchangeIllustration() {
       </svg>
       <div className="absolute left-3 top-6 flex items-center gap-2.5 rounded-full bg-white py-1.5 pl-1.5 pr-5 shadow-[0_4px_20px_-6px_rgba(42,26,62,.18)] transition-transform duration-500 group-hover:-translate-y-1">
         <img src="/img/hero/3.jpg" alt="" className="size-9 rounded-full object-cover" />
-        <div><div className="text-[13px] text-ink">Brunch for two guests</div><div className="text-[11px] text-muted">You offer · ₼60</div></div>
+        <div><div className="text-[13px] text-ink">{t.home.exchangeOffer}</div><div className="text-[11px] text-muted">{t.home.exchangeOfferSub}</div></div>
       </div>
       <div className="absolute left-1/2 top-[108px] flex size-8 -translate-x-1/2 items-center justify-center rounded-full bg-primary text-ink shadow-[0_0_0_6px_rgba(247,184,68,.2)] transition-transform duration-500 group-hover:rotate-180">
         <ArrowRightLeft className="size-4" />
       </div>
       <div className="absolute bottom-6 right-3 flex items-center gap-2.5 rounded-full bg-white py-1.5 pl-1.5 pr-5 shadow-[0_4px_20px_-6px_rgba(42,26,62,.18)] transition-transform duration-500 group-hover:translate-y-1">
         <Avatar src="/img/creators/2.jpg" size={36} />
-        <div><div className="flex items-center gap-1 text-[13px] text-ink">Aysel posts <VerifiedBadge className="size-3.5" /></div><div className="text-[11px] text-muted">2 Instagram stories</div></div>
+        <div><div className="flex items-center gap-1 text-[13px] text-ink">{t.home.exchangePosts} <VerifiedBadge className="size-3.5" /></div><div className="text-[11px] text-muted">{t.home.exchangePostsSub}</div></div>
       </div>
     </div>
   )
 }
 
 function GrowthChart() {
+  const t = useT()
   return (
     <div className="relative h-[240px]">
       <div className="space-y-2 text-[13px] text-ink">
-        <div className="flex items-center gap-2"><span className="size-3 rounded-sm bg-primary" />Content</div>
-        <div className="flex items-center gap-2"><span className="size-3 rounded-sm bg-accent" />Costs</div>
+        <div className="flex items-center gap-2"><span className="size-3 rounded-sm bg-primary" />{t.home.chartContent}</div>
+        <div className="flex items-center gap-2"><span className="size-3 rounded-sm bg-accent" />{t.home.chartCosts}</div>
       </div>
       <svg className="absolute inset-x-0 bottom-0 h-[190px] w-full" viewBox="0 0 300 190" fill="none" aria-hidden preserveAspectRatio="none">
         {Array.from({ length: 5 }).map((_, i) => <line key={`h${i}`} x1="0" x2="300" y1={20 + i * 40} y2={20 + i * 40} stroke="#F1EEF5" />)}
@@ -181,15 +180,13 @@ function GrowthChart() {
 }
 
 function Benefits() {
-  const cards = [
-    { ill: <CreatorStack />, t: 'Connect with real content creators and influencers', d: 'Access a growing pool of verified creators and influencer, no cold DMs, just people ready to collab.' },
-    { ill: <ExchangeIllustration />, t: 'Exchange products or services for authentic UGC content', d: 'Offer your product or service for real, user-generated content. Think TikTok, Reels, Stories.' },
-    { ill: <GrowthChart />, t: 'Grow your content, not your costs', d: 'Get high-quality content at a fraction of the cost. No commissions, no hidden fees.' },
-  ]
+  const tr = useT()
+  const ills = [<CreatorStack />, <ExchangeIllustration />, <GrowthChart />]
+  const cards = tr.home.benefits.map((b, i) => ({ ill: ills[i], ...b }))
   return (
     <section className="bg-soft py-20 md:py-[110px]">
       <Container>
-        <Reveal><SectionTitle title={<>Generate high-quality content without<br className="hidden md:block" /> any agency or long-term contracts</>} /></Reveal>
+        <Reveal><SectionTitle title={<>{tr.home.benefitsTitle1}<br className="hidden md:block" /> {tr.home.benefitsTitle2}</>} /></Reveal>
         <div className="mt-14 grid gap-6 md:grid-cols-3 md:gap-8">
           {cards.map((c, i) => (
             <Reveal key={c.t} delay={i * 90}>
@@ -207,14 +204,11 @@ function Benefits() {
   )
 }
 
-const STEPS = [
-  { t: 'Publish a campaign', d: 'Describe your offer, the content you want and when creators can visit. Live in minutes.' },
-  { t: 'Creators apply', d: 'Local creators apply with their reach and audience attached.' },
-  { t: 'Pick who comes', d: 'Compare engagement, audience and past collabs, then accept with one click.' },
-  { t: 'Get the content', d: 'Creators visit, post and tag you. Track views, reach and saves in one place.' },
-]
+const STEP_COUNT = 4
 
 function HowItWorks() {
+  const t = useT()
+  const STEPS = t.home.steps
   const [step, setStep] = useState(0)
   const [progress, setProgress] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -224,21 +218,21 @@ function HowItWorks() {
     const id = setInterval(() => {
       const p = Math.min(1, (Date.now() - started) / 6000)
       setProgress(p)
-      if (p >= 1) { setProgress(0); setStep((s) => (s + 1) % STEPS.length) }
+      if (p >= 1) { setProgress(0); setStep((s) => (s + 1) % STEP_COUNT) }
     }, 50)
     return () => clearInterval(id)
   }, [step, paused]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section id="how-it-works" className="scroll-mt-20 py-20 md:py-[110px]">
       <Container>
-        <Reveal><SectionTitle title="Trade what you sell for content that sells" sub="Creators visit, enjoy your offer and post about it. You keep the content." /></Reveal>
+        <Reveal><SectionTitle title={t.home.howTitle} sub={t.home.howSub} /></Reveal>
         <div className="mt-14 grid gap-6 sm:grid-cols-2 md:mt-[70px] lg:grid-cols-4 lg:gap-8" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
           {STEPS.map((s, i) => (
-            <button key={s.t} onClick={() => { setStep(i); setProgress(0) }} className="group text-left" aria-current={i === step}>
+            <button key={i} onClick={() => { setStep(i); setProgress(0) }} className="group text-left" aria-current={i === step}>
               <div className="h-0.5 w-full bg-line">
                 <div className="h-full bg-accent transition-[width] duration-75" style={{ width: i === step ? `${progress * 100}%` : '0%' }} />
               </div>
-              <div className="mt-5 text-[13px] text-accent">Step {i + 1}</div>
+              <div className="mt-5 text-[13px] text-accent">{t.home.step} {i + 1}</div>
               <h3 className={cx('mt-2 text-xl tracking-[-0.02em] transition-colors', i === step ? 'text-ink' : 'text-ink/70 group-hover:text-ink')}>{s.t}</h3>
               <p className="mt-2 text-sm text-body">{s.d}</p>
             </button>
@@ -258,6 +252,7 @@ function HowItWorks() {
 function DealCard({ img, chip, chipTone, gives, badge, badgeTone, title, desc, points }: {
   img: string; chip: string; chipTone: 'warning' | 'accent'; gives: string; badge: string; badgeTone: 'warning' | 'accent'; title: string; desc: string; points: string[]
 }) {
+  const t = useT()
   return (
     <div className={cx('group overflow-hidden rounded-xl border border-line bg-white', cardHover)}>
       <div className="relative h-[260px] overflow-hidden">
@@ -272,27 +267,25 @@ function DealCard({ img, chip, chipTone, gives, badge, badgeTone, title, desc, p
         <h3 className="mt-4 text-[26px] tracking-[-0.02em] text-ink">{title}</h3>
         <p className="mt-2 text-sm leading-relaxed text-body">{desc}</p>
         <ul className="mt-5 space-y-3">{points.map((p) => <li key={p} className="flex items-center gap-3 text-sm text-ink"><Check className="size-4 text-accent" />{p}</li>)}</ul>
-        <a href="#how-it-works" className="mt-7 inline-flex items-center gap-1.5 text-sm text-accent">How does it works <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" /></a>
+        <a href="#how-it-works" className="mt-7 inline-flex items-center gap-1.5 text-sm text-accent">{t.home.howLink} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" /></a>
       </div>
     </div>
   )
 }
 
 function Deals() {
+  const t = useT()
+  const b = t.home.barter, p = t.home.paid
   return (
     <section className="bg-soft py-20 md:py-[100px]">
       <Container>
-        <Reveal><SectionTitle title="Barter, pay, or both. You set the deal." sub="Most venues start with barter. Add a fee when you want bigger creators or more content." /></Reveal>
+        <Reveal><SectionTitle title={t.home.dealsTitle} sub={t.home.dealsSub} /></Reveal>
         <div className="mx-auto mt-14 grid max-w-[1040px] gap-8 md:grid-cols-2">
           <Reveal>
-            <DealCard img="/img/blog/1.jpg" chip="Brunch for two" chipTone="warning" gives="2 Instagram Stories" badge="Most venues start here" badgeTone="warning" title="Barter collabs"
-              desc="Trade something you already sell for content: a meal, a tasting box, a night's stay. No cash changes hands."
-              points={['Pay with your product or service', 'Pick the content you want back', 'Unlimited offers on every plan']} />
+            <DealCard img="/img/blog/1.jpg" chip={b.chip} chipTone="warning" gives={b.gives} badge={b.badge} badgeTone="warning" title={b.title} desc={b.desc} points={b.points} />
           </Reveal>
           <Reveal delay={90}>
-            <DealCard img="/img/hero/2.jpg" chip="Brunch for two + $" chipTone="accent" gives="1 Reel and 1 Story" badge="For bigger campaigns" badgeTone="accent" title="Paid collabs"
-              desc="Add a fee on top of your offer, or pay only. Paid offers are tagged for creators, so the ones who want them find them."
-              points={['Barter + fee, or fee only', 'Attract larger creators and more deliverables', 'We handle the payment']} />
+            <DealCard img="/img/hero/2.jpg" chip={p.chip} chipTone="accent" gives={p.gives} badge={p.badge} badgeTone="accent" title={p.title} desc={p.desc} points={p.points} />
           </Reveal>
         </div>
       </Container>
@@ -300,13 +293,15 @@ function Deals() {
   )
 }
 
-const TESTIMONIALS = [
-  { q: 'We have gotten quality creators that help us have consistent content to use for social media posts and advertising. The platform is very intuitive and easy to use.', n: 'Javidan S.', c: 'Bluebake', img: '/img/misc/testimonial-1.jpg' },
-  { q: 'No agency, no budget, no chasing. We trade a flat white and a croissant, creators bring the content. Best marketing decision we made this year!', n: 'Farhad M.', c: 'CupCup', img: '/img/misc/testimonial-2.jpg' },
-  { q: 'Our weekend brunch is fully booked since local creators started posting about it. We pick who comes, and the stats make it easy.', n: 'Khatira V.', c: 'SecondCup', img: '/img/misc/testimonial-3.jpg' },
+const TESTIMONIAL_PEOPLE = [
+  { n: 'Javidan S.', c: 'Bluebake', img: '/img/misc/testimonial-1.jpg' },
+  { n: 'Farhad M.', c: 'CupCup', img: '/img/misc/testimonial-2.jpg' },
+  { n: 'Khatira V.', c: 'SecondCup', img: '/img/misc/testimonial-3.jpg' },
 ]
 
 function Testimonials() {
+  const tr = useT()
+  const TESTIMONIALS = TESTIMONIAL_PEOPLE.map((p, k) => ({ ...p, q: tr.home.testimonials[k] }))
   const [i, setI] = useState(0)
   const [progress, setProgress] = useState(0)
   useEffect(() => {
@@ -338,8 +333,8 @@ function Testimonials() {
           <div className="group relative aspect-[430/510] overflow-hidden rounded-xl bg-tint">
             <img key={t.img} src={t.img} alt="" className="anim-fade size-full object-cover transition duration-700 group-hover:scale-[1.03]" />
             <div className="absolute bottom-5 right-5 flex gap-2">
-              <button aria-label="Previous" onClick={() => setI((i + TESTIMONIALS.length - 1) % TESTIMONIALS.length)} className="flex size-10 items-center justify-center rounded-full bg-white text-ink shadow transition hover:-translate-x-0.5 hover:bg-soft"><ArrowLeft className="size-4" /></button>
-              <button aria-label="Next" onClick={() => setI((i + 1) % TESTIMONIALS.length)} className="flex size-10 items-center justify-center rounded-full bg-white text-ink shadow transition hover:translate-x-0.5 hover:bg-soft"><ArrowRight className="size-4" /></button>
+              <button aria-label={tr.home.previous} onClick={() => setI((i + TESTIMONIALS.length - 1) % TESTIMONIALS.length)} className="flex size-10 items-center justify-center rounded-full bg-white text-ink shadow transition hover:-translate-x-0.5 hover:bg-soft"><ArrowLeft className="size-4" /></button>
+              <button aria-label={tr.home.next} onClick={() => setI((i + 1) % TESTIMONIALS.length)} className="flex size-10 items-center justify-center rounded-full bg-white text-ink shadow transition hover:translate-x-0.5 hover:bg-soft"><ArrowRight className="size-4" /></button>
             </div>
           </div>
         </div>
@@ -349,6 +344,7 @@ function Testimonials() {
 }
 
 export default function Home() {
+  const t = useT()
   const [demo, setDemo] = useState(false)
   return (
     <>
@@ -360,9 +356,9 @@ export default function Home() {
       <Testimonials />
       <section className="bg-soft py-20 md:py-[100px]">
         <Container>
-          <Reveal><SectionTitle title="Pricing that pays for itself" sub="Free for creators. One simple monthly plan for venues, agreed together on a short call." className="mb-14" /></Reveal>
+          <Reveal><SectionTitle title={t.home.pricingTitle} sub={t.home.pricingSub} className="mb-14" /></Reveal>
           <Reveal><PricingCards /></Reveal>
-          <div className="mt-20 md:mt-[100px]"><Faq items={HOME_FAQ} /></div>
+          <div className="mt-20 md:mt-[100px]"><Faq items={t.faq.home} /></div>
         </Container>
       </section>
       <div className="pt-20 md:pt-[100px]"><FromTheBlog /></div>

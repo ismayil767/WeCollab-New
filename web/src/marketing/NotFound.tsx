@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui'
+import { useT } from '@/lib/i18n'
 
 export function BrokenPageIllustration() {
   return (
@@ -22,12 +23,13 @@ export function BrokenPageIllustration() {
 }
 
 export default function NotFound({ embedded }: { embedded?: boolean }) {
+  const t = useT()
   return (
     <div className={`flex flex-col items-center justify-center px-5 text-center ${embedded ? 'py-32' : 'min-h-screen'}`}>
       <BrokenPageIllustration />
-      <h1 className="mt-8 text-[40px] tracking-[-0.035em] text-ink md:text-[52px]">Page not found</h1>
-      <p className="mt-3 text-base text-body">The page you're looking for doesn't exist, or it's moved.</p>
-      <Button to="/" className="mt-8">Back to home</Button>
+      <h1 className="mt-8 text-[40px] tracking-[-0.035em] text-ink md:text-[52px]">{t.notFound.title}</h1>
+      <p className="mt-3 text-base text-body">{t.notFound.sub}</p>
+      <Button to="/" className="mt-8">{t.notFound.back}</Button>
     </div>
   )
 }

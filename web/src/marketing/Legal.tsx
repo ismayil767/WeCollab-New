@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui'
 import { Container } from './sections'
+import { useI18n } from '@/lib/i18n'
 
 const TERMS: [string, React.ReactNode][] = [
   ['1. What WeCollab Is', <>
@@ -57,12 +58,14 @@ const PRIVACY: [string, React.ReactNode][] = [
 
 export default function Legal({ kind }: { kind: 'terms' | 'privacy' }) {
   const sections = kind === 'terms' ? TERMS : PRIVACY
+  const { lang, t } = useI18n()
   return (
     <>
       <section className="bg-soft py-20 md:py-[90px]">
-        <Container><h1 className="text-center text-[40px] tracking-[-0.035em] text-ink md:text-[52px]">{kind === 'terms' ? 'Terms of service' : 'Privacy policy'}</h1></Container>
+        <Container><h1 className="text-center text-[40px] tracking-[-0.035em] text-ink md:text-[52px]">{kind === 'terms' ? t.footer.terms : t.footer.privacy}</h1></Container>
       </section>
-      <article className="prose-article mx-auto max-w-[880px] px-5 py-16 md:py-[90px]">
+      <article lang="en" className="prose-article mx-auto max-w-[880px] px-5 py-16 md:py-[90px]">
+        {lang !== 'en' && <p className="!text-[13px]">{t.legal.englishOnly}</p>}
         <p className="!text-[13px]">Last Update: July 22, 2026</p>
         <p>
           {kind === 'terms'
@@ -75,7 +78,7 @@ export default function Legal({ kind }: { kind: 'terms' | 'privacy' }) {
             {body}
           </section>
         ))}
-        <Button className="mt-4" onClick={() => { location.href = 'mailto:hello@wecollab.az' }}>Get in touch</Button>
+        <Button className="mt-4" onClick={() => { location.href = 'mailto:hello@wecollab.az' }}>{t.faq.contact}</Button>
       </article>
     </>
   )
