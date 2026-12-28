@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using WeCollab.Api.Domain;
 
@@ -14,28 +15,40 @@ public partial class CreatorAppController
 {
     // ----------------------------------------------------------- onboarding
 
-    [HttpPost("auth/verify")]
+    [HttpPost("auth/verify"), EnableRateLimiting("auth")]
     public async Task<IActionResult> VerifyEmail(CreatorCodeRequest req)
     {
         var u = await Db.Users.FindAsync(UserId);
         if (u == null) return Unauthorized();
         if (u.VerificationCode == null || u.VerificationCode != req.Code?.Trim() || u.VerificationCodeExpiresAt < DateTime.UtcNow)
+        {
+            if (u.VerificationCode != null && attempts.Fail("verify", u.Id.ToString()))
+            {
+                u.VerificationCode = null;
+                await Db.SaveChangesAsync();
+                return BadRequest(new { message = "Too many wrong codes. Request a new code and try again." });
+            }
             return BadRequest(new { message = "That code is incorrect or expired" });
+        }
+        attempts.Reset("verify", u.Id.ToString());
         u.EmailVerified = true;
         u.VerificationCode = null;
         await Db.SaveChangesAsync();
         return Ok(new { ok = true });
     }
 
-    [HttpPost("auth/resend")]
+    [HttpPost("auth/resend"), EnableRateLimiting("auth")]
     public async Task<IActionResult> ResendCode()
     {
         var u = await Db.Users.FindAsync(UserId);
         if (u == null) return Unauthorized();
         u.VerificationCode = Services.AuthService.NewCode();
         u.VerificationCodeExpiresAt = DateTime.UtcNow.AddMinutes(30);
+        attempts.Reset("verify", u.Id.ToString());
         await Db.SaveChangesAsync();
-        // No mail provider is wired for creators yet, so in development the code comes back in the response.
+        if (!await SendCodeAsync(u))
+            return StatusCode(502, new { message = "We couldn't send the email just now. Try again in a moment." });
+        // In development the code also comes back in the response.
         return Ok(new { devCode = env.IsDevelopment() ? u.VerificationCode : null });
     }
 

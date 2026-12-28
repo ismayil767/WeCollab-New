@@ -20,7 +20,7 @@ public record CancelSubscriptionRequest(string Reason, string? Feedback);
 public record SupportRequest(string Topic, string Message);
 
 [Route("api/account")]
-public class AccountController(AppDbContext db, AuthService auth) : AppController(db)
+public class AccountController(AppDbContext db, AuthService auth, IEmailSender email, ILogger<AccountController> log) : AppController(db)
 {
     [HttpPut]
     public async Task<IActionResult> Update(AccountUpdate req)
@@ -67,6 +67,8 @@ public class AccountController(AppDbContext db, AuthService auth) : AppControlle
         u.VerificationCode = AuthService.NewCode();
         u.VerificationCodeExpiresAt = DateTime.UtcNow.AddMinutes(30);
         await Db.SaveChangesAsync();
+        try { await email.SendAsync(mail, "Verify your email", $"Your WeCollab code is {u.VerificationCode}"); }
+        catch (Exception ex) { log.LogError(ex, "Could not email {To} the verification code", mail); }
         return Ok(await UserResultAsync(u));
     }
 

@@ -89,6 +89,28 @@ builder.Services.Configure<InstagramInsightsOptions>(builder.Configuration.GetSe
 builder.Services.AddScoped<InstagramInsightsService>();
 builder.Services.AddHttpClient();
 builder.Services.AddDataProtection();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<CodeAttempts>();
+
+// Render sits behind Vercel's proxy: trust X-Forwarded-* so HTTPS, client IPs and secure cookies are right.
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = 2;
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+
+// Slow down guessing of passwords and 6-digit codes: 20 tries a minute per client on the sign-in endpoints.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = async (ctx, ct) =>
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new { message = "Too many attempts. Wait a minute and try again." }, ct);
+    o.AddPolicy("auth", ctx => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+});
 
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()!;
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -129,6 +151,7 @@ using (var scope = app.Services.CreateScope())
 
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler(e => e.Run(async ctx =>
 {
     var ex = ctx.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
@@ -137,7 +160,7 @@ app.UseExceptionHandler(e => e.Run(async ctx =>
     await ctx.Response.WriteAsJsonAsync(new { message = known ? ex!.Message : "Something went wrong" });
 }));
 app.UseCors();
-app.UseStaticFiles();
+app.UseRateLimiter();
 var uploadsDir = Path.Combine(app.Environment.ContentRootPath, "wwwroot", "uploads");
 Directory.CreateDirectory(uploadsDir);
 app.UseStaticFiles(new StaticFileOptions
@@ -154,7 +177,8 @@ app.MapGet("/api/health", async (AppDbContext db) =>
     bool database;
     try { database = !string.IsNullOrWhiteSpace(connectionString) && await db.Database.CanConnectAsync(); }
     catch { database = false; }
-    return Results.Ok(new { ok = true, database, email = emailSenderName });
+    var body = new { ok = database, database, email = emailSenderName };
+    return database ? Results.Ok(body) : Results.Json(body, statusCode: StatusCodes.Status503ServiceUnavailable);
 });
 app.MapGet("/health/live", () => Results.Ok(new { ok = true }));
 

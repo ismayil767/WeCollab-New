@@ -26,7 +26,7 @@ public class CreatorsController(AppDbContext db) : AppController(db)
         var b = await CurrentBusinessAsync();
         var c = await Db.Creators.FindAsync(id);
         if (c == null) return NotFound();
-        var content = await Db.ContentItems.Where(x => x.Booking.CreatorId == id).OrderByDescending(x => x.PostedAt).Take(24).ToListAsync();
+        var content = await Db.ContentItems.Where(x => x.Booking.CreatorId == id && x.Approved).OrderByDescending(x => x.PostedAt).Take(24).ToListAsync();
         var history = await Db.Bookings.Include(x => x.Campaign).Include(x => x.Content)
             .Where(x => x.CreatorId == id && (x.Status == BookingStatus.Completed || x.Status == BookingStatus.InProgress || x.Status == BookingStatus.Upcoming || x.Status == BookingStatus.Archived || x.Status == BookingStatus.Cancelled))
             .OrderByDescending(x => x.VisitAt ?? x.AppliedAt).ToListAsync();
@@ -153,6 +153,7 @@ public class ReportsController(AppDbContext db) : AppController(db)
     [HttpGet]
     public async Task<IActionResult> Get([FromQuery] int days = 30, [FromQuery] Guid? campaignId = null)
     {
+        days = Math.Clamp(days, 1, 3650);
         var b = await CurrentBusinessAsync();
         var now = DateTime.UtcNow;
         var from = now.AddDays(-days);
