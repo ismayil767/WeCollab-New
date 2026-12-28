@@ -32,6 +32,39 @@ flutter run -d emulator-5554 --no-enable-impeller
 
 Demo login (seeded by the API): `aysel@mail.com` / `wecollab`.
 
+## Build for testers
+
+Test builds go to testers through Firebase App Distribution as an APK.
+
+**1. Make your upload key (once).** In PowerShell, run the command below and
+answer its questions. It asks for a password; write it down somewhere safe.
+`keytool` comes with Android Studio; if PowerShell can't find it, run
+`flutter doctor -v` and use the `keytool.exe` next to the Java binary it lists.
+
+```powershell
+keytool -genkey -v -keystore $env:USERPROFILE\wecollab-upload-keystore.jks `
+  -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
+Back up the `.jks` file and its password. If you lose them, testers have to
+uninstall the app before a new build will install, and you'd need a new key
+for Google Play later. Never commit them or send them to anyone.
+
+**2. Point the build at your key.** Copy `android/key.properties.example` to
+`android/key.properties` and fill in your path and passwords. That file is
+git-ignored. Without it, release builds are signed with the debug key of the
+computer that builds them.
+
+**3. Build the APK against the live server:**
+
+```powershell
+flutter build apk --release --dart-define=API_BASE_URL=https://we-collab-omega.vercel.app
+```
+
+The APK is at `build\app\outputs\flutter-apk\app-release.apk`. Raise
+`version` in `pubspec.yaml` (for example `0.1.0+2`) before each new upload,
+so testers' phones accept it as an update.
+
 ## Design notes
 
 Tokens are read straight off the Figma frames and live in `lib/theme/`:
