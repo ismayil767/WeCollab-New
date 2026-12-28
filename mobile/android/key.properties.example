@@ -1,0 +1,7 @@
+# Copy this file to key.properties (same folder) and fill in your own values.
+# key.properties and the .jks keystore are git-ignored: never commit them.
+# Use forward slashes in the path on Windows.
+storeFile=C:/Users/YOUR_NAME/wecollab-upload-keystore.jks
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyAlias=upload
+keyPassword=YOUR_KEY_PASSWORD
